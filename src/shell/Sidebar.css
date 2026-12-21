@@ -27,7 +27,6 @@
 }
 
 .rail-item {
-  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -52,24 +51,10 @@
   font: var(--type-caption-strong);
 }
 
-.rail-item[aria-current]::before {
-  position: absolute;
-  top: 20px;
-  left: 0;
-  width: 3px;
-  height: 20px;
-  border-radius: 2px;
-  background: var(--accent-base);
-  content: '';
+.rail-item .icon {
+  transition: transform var(--motion-hover) ease-out;
 }
 
-.memory {
-  margin-top: var(--space-8);
-  color: var(--text-tertiary);
-  text-align: center;
-}
-
-.memory-amount {
-  color: var(--text-secondary);
-  font: var(--type-caption-strong);
+.rail-item:active .icon {
+  transform: scale(0.88);
 }

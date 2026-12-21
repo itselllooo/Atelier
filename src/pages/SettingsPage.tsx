@@ -23,6 +23,7 @@ import {
   type SettingsOverview,
 } from '../lib/backend';
 import { ago, bytes, count, sourceNames } from '../lib/format';
+import { applyAnimations } from '../lib/motion';
 import { applyTheme, currentTheme, type Theme } from '../lib/theme';
 import './SettingsPage.css';
 
@@ -46,10 +47,15 @@ export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
 
   useEffect(() => {
     loadStartup().then(
-      ({ scanOnStart, closeOnPlay, downloads, countPlaytime }) =>
-        setFlags({ scanOnStart, closeOnPlay, downloads, countPlaytime }),
+      ({ databaseError: _, ...saved }) => setFlags(saved),
       () =>
-        setFlags({ scanOnStart: true, closeOnPlay: true, downloads: true, countPlaytime: true }),
+        setFlags({
+          scanOnStart: true,
+          closeOnPlay: true,
+          downloads: true,
+          countPlaytime: true,
+          animations: true,
+        }),
     );
   }, []);
 
@@ -75,6 +81,7 @@ export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
         checked={flags[flag]}
         onChange={(on) => {
           setFlags({ ...flags, [flag]: on });
+          if (flag === 'animations') applyAnimations(on);
           saved(saveFlag(flag, on));
         }}
       />
@@ -169,6 +176,13 @@ export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
                 <Select label="Theme" options={themes} value={theme} onChange={pickTheme} />
               }
             />
+            {flags && (
+              <ListRow
+                title="Animations"
+                description="Small movements, and a short intro when you first open Atelier"
+                trailing={toggle('animations', 'Animations')}
+              />
+            )}
           </Section>
         </div>
         <div className="settings-column">

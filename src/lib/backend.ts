@@ -14,9 +14,10 @@ export interface Startup {
   closeOnPlay: boolean;
   downloads: boolean;
   countPlaytime: boolean;
+  animations: boolean;
 }
 
-export type Flag = 'scanOnStart' | 'closeOnPlay' | 'downloads' | 'countPlaytime';
+export type Flag = 'scanOnStart' | 'closeOnPlay' | 'downloads' | 'countPlaytime' | 'animations';
 
 export interface GameRow {
   id: number;
@@ -164,9 +165,6 @@ export interface LaunchStatus {
 export const loadStartup = () => invoke<Startup>('startup');
 export const saveTheme = (theme: Theme) => invoke<void>('set_theme', { theme });
 export const saveFlag = (flag: Flag, on: boolean) => invoke<void>('set_flag', { flag, on });
-
-/** Bytes used by Atelier's window, its WebView2 processes and the helper. */
-export const memoryInUse = () => invoke<number | null>('memory_in_use');
 
 export const libraryOverview = () => invoke<Overview>('library_overview');
 export const libraryCount = (query: Query) => invoke<number>('library_count', { query });

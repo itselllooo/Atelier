@@ -19,12 +19,22 @@
   background: rgb(0 0 0 / 0.6);
 }
 
-.dialog[open],
-.dialog[open]::backdrop {
+.dialog[open] {
   animation: dialog-in var(--motion-page) ease-out;
 }
 
+.dialog[open]::backdrop {
+  animation: backdrop-in var(--motion-page) ease-out;
+}
+
 @keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes backdrop-in {
   from {
     opacity: 0;
   }

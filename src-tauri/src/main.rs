@@ -10,7 +10,6 @@ mod game;
 mod helper;
 mod launch;
 mod library;
-mod memory;
 mod net;
 mod scan;
 mod screenshots;
@@ -63,7 +62,6 @@ fn main() {
             commands::startup,
             commands::set_theme,
             commands::set_flag,
-            commands::memory_in_use,
             library::library_overview,
             library::library_count,
             library::library_page,

@@ -9,6 +9,7 @@ use windows_sys::Win32::System::Threading::{
     SYNCHRONIZATION_SYNCHRONIZE, SetEvent, WaitForSingleObject,
 };
 
+use crate::detect::registry::{self, Root};
 use crate::library::text_key;
 use crate::paths;
 
@@ -22,7 +23,11 @@ pub const PLAYED: &str = "Played";
 /// Development copies and tests with their own data get names of their own, so
 /// they never mix with the installed Atelier.
 fn object_name(name: &str) -> Vec<u16> {
-    let mut full = format!("Local\\Atelier.{name}");
+    wide(&format!("Local\\{}", own_name(name)))
+}
+
+fn own_name(name: &str) -> String {
+    let mut full = format!("Atelier.{name}");
     if paths::is_development() {
         full.push_str(".Dev");
     }
@@ -30,7 +35,7 @@ fn object_name(name: &str) -> Vec<u16> {
         full.push('.');
         full.push_str(&text_key(&dir.display().to_string().to_lowercase()));
     }
-    wide(&full)
+    full
 }
 
 /// Held for as long as this copy of the program runs. Windows releases it by
@@ -132,6 +137,12 @@ impl Drop for Signal {
     }
 }
 
+/// True the first time it's asked about `name` since the user signed in to
+/// Windows, by any copy of the program.
+pub fn first_this_session(name: &str) -> bool {
+    registry::create_until_sign_out(Root::CurrentUser, &format!(r"Software\{}", own_name(name)))
+}
+
 /// Text as a null-terminated UTF-16 string, for Windows calls.
 pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
@@ -160,6 +171,20 @@ mod tests {
         let accepted =
             std::thread::spawn(move || Instance::acquire(&name, Duration::ZERO).is_some());
         assert!(accepted.join().unwrap());
+    }
+
+    #[test]
+    fn only_the_first_time_is_the_first() {
+        use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteKeyW};
+        let name = format!("TestFirst{}", std::process::id());
+        let key = wide(&format!(r"Software\{}", own_name(&name)));
+        // SAFETY: the key's name is null-terminated and outlives the call.
+        let forget = || unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, key.as_ptr()) };
+        assert!(first_this_session(&name));
+        assert!(!first_this_session(&name));
+        forget();
+        assert!(first_this_session(&name), "as after signing in again");
+        forget();
     }
 
     #[test]

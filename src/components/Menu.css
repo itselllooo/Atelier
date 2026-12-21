@@ -16,6 +16,18 @@
   box-shadow: var(--shadow-message);
 }
 
+.menu {
+  transform-origin: top left;
+  animation: menu-in var(--motion-hover) ease-out;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
 .menu-item {
   display: flex;
   align-items: center;

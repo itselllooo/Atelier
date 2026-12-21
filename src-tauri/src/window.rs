@@ -1,13 +1,15 @@
 //! The main window: custom title bar, and no flash of the wrong theme.
 
-use atelier_core::instance::wide;
+use atelier_core::instance::{first_this_session, wide};
 use atelier_core::theme::Theme;
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
-use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow,
 };
+
+use crate::commands::{ANIMATIONS, Database};
 
 /// Lets a second launch find the window that's already open.
 const CLASS_NAME: &str = if cfg!(debug_assertions) {
@@ -74,6 +76,13 @@ fn show_error(text: &str) {
 }
 
 fn create(app: &AppHandle, theme: Theme) -> tauri::Result<()> {
+    let animations = app
+        .state::<Database>()
+        .with(|store| store.flag(ANIMATIONS, true))
+        .unwrap_or(true);
+    // The window closes and opens again around every game, so the intro only
+    // plays the first time after signing in to Windows.
+    let intro = animations && first_this_session("Intro");
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Atelier")
         .window_classname(CLASS_NAME)
@@ -83,7 +92,11 @@ fn create(app: &AppHandle, theme: Theme) -> tauri::Result<()> {
         .decorations(false)
         .background_color(DARK_CANVAS)
         .additional_browser_args(BROWSER_ARGS)
-        .initialization_script(format!("window.__ATELIER_THEME__ = '{}';", theme.as_str()))
+        .initialization_script(format!(
+            "window.__ATELIER_THEME__ = '{}'; window.__ATELIER_ANIMATIONS__ = {animations}; \
+             window.__ATELIER_INTRO__ = {intro};",
+            theme.as_str()
+        ))
         // Hidden until the page is ready, so there's no empty window.
         .visible(false)
         .on_page_load(|window, page| {

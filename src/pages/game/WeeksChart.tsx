@@ -69,7 +69,10 @@ export function WeeksChart({ weeks, edges }: WeeksChartProps) {
             )}
             <span
               className="week-bar"
-              style={{ height: seconds > 0 ? `${(100 * seconds) / most}%` : undefined }}
+              style={{
+                height: seconds > 0 ? `${(100 * seconds) / most}%` : undefined,
+                animationDelay: `${week * 15}ms`,
+              }}
             />
             <span className="visually-hidden">
               {label(week)}: {inWords(seconds)}
