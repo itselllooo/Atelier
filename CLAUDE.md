@@ -7,6 +7,7 @@ Claude Code reads this file at the start of every session. It holds the decision
 Update this at the end of each phase, so a new chat can start from it.
 
 - **Phases 1 to 4 are done.** Next is **Phase 5: Microsoft Store / Xbox games**, when I say so.
+- **Before the first release** I also want setup pages. The rest of that round is done: animations with a switch, the intro, and small fixes.
 - Nothing is pushed or published yet. All work is local commits on `main`.
 - The code: `crates/core` (database, store detection, reading what stores answer; no Tauri, all unit-tested), `src-tauri` (the window's commands, downloads, pictures, starting games), `crates/helper` (the background helper, which counts playtime), `src` (the interface: `pages`, `components`, `lib/backend.ts` with every command the interface can call). The README lists the commands.
 - Not tried by hand yet: the GitHub workflow, a real SteamGridDB key (only tested with made-up answers), GOG games (none on my PC), and the file picker and drag and drop in Add a game. From Phase 4: counting real games, sleeping and restarting during a game, Game Bar screenshots, "Start with Windows", and updating an installed Atelier while its helper runs.
@@ -55,6 +56,9 @@ Ask me before adding any dependency. For each one, say what it does, roughly how
 - Match the design closely. Turn its colors, spacing, type and radii into CSS variables in one tokens file. Dark theme is the default, with light theme as a second set of variables.
 - Build the design's components (game card, buttons, tabs, store badges, stat tiles, toggles, list rows) as reusable React components before building screens.
 - **Accessibility:** WCAG AA contrast, full keyboard navigation, visible focus states. Never use color as the only signal, especially on the "Will it run?" card.
+- **Changes to the design I asked for:** no "MB in use" in the sidebar, and no blue bar next to the open page there.
+- **Animations** are plain CSS in the component styles: pages, dialogs, menus, messages, buttons and the chart. "Animations" in Settings turns them all off (`data-motion` on the page, see `src/lib/motion.ts`), and so does Windows' own setting. Covers never scale or tilt. The intro plays only the first time Atelier opens after signing in to Windows.
+- **Style order:** `src/styles/index.css` has to be imported before any component. Otherwise the general focus ring wins over the components' own.
 - **Mockup assets:** the real game art, screenshots and store logos in the design are for the mockup only. **Never commit them.** The `.fig` file and the screen PNGs contain that art too, so the whole `design/` folder is in `.gitignore`. The real app downloads artwork at runtime. For the UI's store badges, follow each store's brand guidelines.
 - **Store logos (checked in Phase 2):** Epic, GOG and Microsoft publish no terms that let another app show their logos, and Microsoft says its logos need a licence. Steam only allows Valve's own logo files, never as a main feature and without implying endorsement. So the badges show store names as text. Only switch to logos with written permission from a store.
 
