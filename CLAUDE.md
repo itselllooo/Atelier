@@ -10,7 +10,7 @@ Update this at the end of each phase, so a new chat can start from it.
 - **Also done before the first release:** the setup pages, the Analytics page, animations with a switch, the intro, and small fixes.
 - **Prepared for GitHub:** README, PRIVACY, CONTRIBUTING, SECURITY, CHANGELOG, issue forms, and `release.yml`, which turns a `v…` tag into a draft release. Nothing is pushed or published yet.
 - **Pictures for GitHub, ads and the trailer** only show made-up games with art drawn in code. Their scripts are in `marketing/src`, which isn't in git. `docs/media` holds what the README shows.
-- The code: `crates/core` (database, store detection, reading what stores answer; no Tauri, all unit-tested), `src-tauri` (the window's commands, downloads, pictures, starting games), `crates/helper` (the background helper, which counts playtime), `src` (the interface: `pages`, `components`, `lib/backend.ts` with every command the interface can call). The README lists the commands.
+- The code: `crates/core` (database, store detection, reading what stores answer; no Tauri, all unit-tested), `src-tauri` (the window's commands, downloads, pictures, starting games), `crates/helper` (the background helper, which counts playtime), `src` (the interface: `pages`, `components`, `lib/backend.ts` with every command the interface can call). CONTRIBUTING.md lists the commands.
 - Not tried by hand yet: the GitHub workflow, a real SteamGridDB key (only tested with made-up answers), GOG games (none on my PC), and the file picker and drag and drop in Add a game. From Phase 4: counting real games, sleeping and restarting during a game, Game Bar screenshots, "Start with Windows", and updating an installed Atelier while its helper runs.
 
 ## What we're building
