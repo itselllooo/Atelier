@@ -9,7 +9,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow,
 };
 
-use crate::commands::{ANIMATIONS, Database};
+use crate::commands::{ANIMATIONS, Database, SETUP_DONE};
 
 /// Lets a second launch find the window that's already open.
 const CLASS_NAME: &str = if cfg!(debug_assertions) {
@@ -83,6 +83,11 @@ fn create(app: &AppHandle, theme: Theme) -> tauri::Result<()> {
     // The window closes and opens again around every game, so the intro only
     // plays the first time after signing in to Windows.
     let intro = animations && first_this_session("Intro");
+    // Not when the answer can't be read: it couldn't be saved either.
+    let setup = app
+        .state::<Database>()
+        .with(|store| store.flag(SETUP_DONE, false))
+        .is_ok_and(|done| !done);
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Atelier")
         .window_classname(CLASS_NAME)
@@ -94,7 +99,7 @@ fn create(app: &AppHandle, theme: Theme) -> tauri::Result<()> {
         .additional_browser_args(BROWSER_ARGS)
         .initialization_script(format!(
             "window.__ATELIER_THEME__ = '{}'; window.__ATELIER_ANIMATIONS__ = {animations}; \
-             window.__ATELIER_INTRO__ = {intro};",
+             window.__ATELIER_INTRO__ = {intro}; window.__ATELIER_SETUP__ = {setup};",
             theme.as_str()
         ))
         // Hidden until the page is ready, so there's no empty window.

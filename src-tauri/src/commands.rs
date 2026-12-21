@@ -2,6 +2,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use atelier_core::analytics::Analytics;
 use atelier_core::paths;
 use atelier_core::playtime::COUNT_PLAYTIME;
 use atelier_core::store::{Store, StoreError};
@@ -9,7 +10,7 @@ use atelier_core::theme::Theme;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, WebviewWindow};
 
-use crate::{details, helper, window};
+use crate::{details, helper, memory, window};
 
 /// Look for new games each time Atelier starts.
 pub const SCAN_ON_START: &str = "scan_on_start";
@@ -17,6 +18,10 @@ pub const SCAN_ON_START: &str = "scan_on_start";
 pub const CLOSE_ON_PLAY: &str = "close_on_play";
 /// Small movements in the interface, and the intro.
 pub const ANIMATIONS: &str = "animations";
+/// Atelier's own memory use, at the bottom of the sidebar.
+pub const SHOW_MEMORY: &str = "show_memory";
+/// The setup pages were finished or skipped.
+pub const SETUP_DONE: &str = "setup_done";
 /// Set after the first scan, which always runs.
 pub const SCANNED_ONCE: &str = "scanned_once";
 /// When the last scan finished.
@@ -71,6 +76,7 @@ pub struct Startup {
     downloads: bool,
     count_playtime: bool,
     animations: bool,
+    show_memory: bool,
 }
 
 #[tauri::command(async)]
@@ -82,17 +88,21 @@ pub fn startup(database: State<'_, Database>) -> Startup {
             store.flag(DOWNLOADS, true)?,
             store.flag(COUNT_PLAYTIME, true)?,
             store.flag(ANIMATIONS, true)?,
+            store.flag(SHOW_MEMORY, true)?,
         ))
     });
     match flags {
-        Ok((scan_on_start, close_on_play, downloads, count_playtime, animations)) => Startup {
-            database_error: None,
-            scan_on_start,
-            close_on_play,
-            downloads,
-            count_playtime,
-            animations,
-        },
+        Ok((scan_on_start, close_on_play, downloads, count_playtime, animations, show_memory)) => {
+            Startup {
+                database_error: None,
+                scan_on_start,
+                close_on_play,
+                downloads,
+                count_playtime,
+                animations,
+                show_memory,
+            }
+        }
         Err(reason) => Startup {
             database_error: Some(reason),
             scan_on_start: true,
@@ -100,6 +110,7 @@ pub fn startup(database: State<'_, Database>) -> Startup {
             downloads: true,
             count_playtime: true,
             animations: true,
+            show_memory: true,
         },
     }
 }
@@ -122,6 +133,21 @@ pub enum Flag {
     Downloads,
     CountPlaytime,
     Animations,
+    ShowMemory,
+    SetupDone,
+}
+
+/// The numbers on the Analytics page. The interface knows the user's calendar,
+/// so it says where each day begins.
+#[tauri::command(async)]
+pub fn analytics(edges: Vec<i64>, database: State<'_, Database>) -> Result<Analytics, String> {
+    database.with(|store| store.analytics(&edges, 5))
+}
+
+/// Bytes of memory used by the launcher, its WebView2 processes and the helper.
+#[tauri::command(async)]
+pub fn memory_in_use() -> Option<u64> {
+    memory::in_use()
 }
 
 #[tauri::command(async)]
@@ -137,10 +163,12 @@ pub fn set_flag(
         Flag::Downloads => DOWNLOADS,
         Flag::CountPlaytime => COUNT_PLAYTIME,
         Flag::Animations => ANIMATIONS,
+        Flag::ShowMemory => SHOW_MEMORY,
+        Flag::SetupDone => SETUP_DONE,
     };
     database.with(|store| store.set_flag(key, on))?;
     match flag {
-        Flag::Downloads if on => details::request_rest(&app),
+        Flag::Downloads | Flag::SetupDone if on => details::request_rest(&app),
         Flag::Downloads => details::stop(&app),
         Flag::CountPlaytime if on => helper::turn_on(),
         Flag::CountPlaytime => helper::turn_off(),

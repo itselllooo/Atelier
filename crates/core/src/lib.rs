@@ -1,5 +1,6 @@
 //! Code shared by the launcher window and the background helper.
 
+pub mod analytics;
 pub mod detect;
 pub mod instance;
 pub mod library;

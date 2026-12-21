@@ -169,6 +169,20 @@ pub fn store_is_counting(source: Source, source_id: &str) -> bool {
     }
 }
 
+/// Adds a session (start, end, seconds played) to the stretches between
+/// `edges` that it touches, by time.
+pub(crate) fn share_out(
+    (start, end, seconds): (i64, i64, i64),
+    edges: &[i64],
+    stretches: &mut [i64],
+) {
+    let length = (end - start).max(1);
+    for (stretch, edge) in stretches.iter_mut().zip(edges.windows(2)) {
+        let inside = (end.min(edge[1]) - start.max(edge[0])).max(0);
+        *stretch += seconds * inside / length;
+    }
+}
+
 /// One stretch of playing, from the game's window opening to it closing, or to
 /// the PC going to sleep.
 #[derive(Debug)]
@@ -320,13 +334,7 @@ impl Store {
             )?;
             let mut rows = select.query([id, first, end])?;
             while let Some(row) = rows.next()? {
-                let (start, stop, seconds): (i64, i64, i64) =
-                    (row.get(0)?, row.get(1)?, row.get(2)?);
-                let length = (stop - start).max(1);
-                for (week, edge) in weeks.iter_mut().zip(edges.windows(2)) {
-                    let inside = (stop.min(edge[1]) - start.max(edge[0])).max(0);
-                    *week += seconds * inside / length;
-                }
+                share_out((row.get(0)?, row.get(1)?, row.get(2)?), edges, &mut weeks);
             }
         }
         let last = self

@@ -174,8 +174,10 @@ const LOGO: &str = "logo_source";
 const TITLE: &str = "COALESCE(custom_title, title)";
 /// Installed, and neither hidden by the user nor something like OBS Studio.
 const SHOWN: &str = "installed = 1 AND COALESCE(hidden, not_a_game) = 0";
+/// The same, for numbers that also count games that were uninstalled.
+pub(crate) const SHOWN_ANYWHERE: &str = "COALESCE(hidden, not_a_game) = 0";
 
-fn row_columns() -> String {
+pub(crate) fn row_columns() -> String {
     format!(
         "id, store, {TITLE}, last_played_at, {TOTAL_MINUTES} AS total_minutes,
          {COVER}, {WIDE}, favorite"
@@ -730,7 +732,7 @@ fn filter(query: &Query) -> (String, Vec<Value>) {
     (filter, values)
 }
 
-fn game_row(row: &Row<'_>) -> rusqlite::Result<GameRow> {
+pub(crate) fn game_row(row: &Row<'_>) -> rusqlite::Result<GameRow> {
     Ok(GameRow {
         id: row.get(0)?,
         source: source_in(row, 1)?,
