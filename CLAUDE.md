@@ -8,7 +8,8 @@ Update this at the end of each phase, so a new chat can start from it.
 
 - **Phases 1 to 4 are done.** Next is **Phase 5: Microsoft Store / Xbox games**, when I say so.
 - **Also done before the first release:** the setup pages, the Analytics page, animations with a switch, the intro, and small fixes.
-- Nothing is pushed or published yet. All work is local commits on `main`.
+- **Prepared for GitHub:** README, PRIVACY, CONTRIBUTING, SECURITY, CHANGELOG, issue forms, and `release.yml`, which turns a `v…` tag into a draft release. Nothing is pushed or published yet.
+- **Pictures for GitHub, ads and the trailer** only show made-up games with art drawn in code. Their scripts are in `marketing/src`, which isn't in git. `docs/media` holds what the README shows.
 - The code: `crates/core` (database, store detection, reading what stores answer; no Tauri, all unit-tested), `src-tauri` (the window's commands, downloads, pictures, starting games), `crates/helper` (the background helper, which counts playtime), `src` (the interface: `pages`, `components`, `lib/backend.ts` with every command the interface can call). The README lists the commands.
 - Not tried by hand yet: the GitHub workflow, a real SteamGridDB key (only tested with made-up answers), GOG games (none on my PC), and the file picker and drag and drop in Add a game. From Phase 4: counting real games, sleeping and restarting during a game, Game Bar screenshots, "Start with Windows", and updating an installed Atelier while its helper runs.
 
@@ -31,7 +32,7 @@ Features: main menu/library, game details page (artwork, trailers, photos, the u
 - **Background helper:** a separate small Rust binary with no UI. It tracks playtime and runs the performance overlay's measurements.
 - **Storage:** a local SQLite database (Rust side) plus an on-disk image cache.
 - **Target:** Windows 10 (1803+) and Windows 11, x64. Windows only for now.
-- **License:** undecided. It may be MIT, or the app may not be open source at all. Until I decide, don't add a LICENSE file and don't call the project open source in the README or the UI.
+- **License:** GPL-3.0 (`GPL-3.0-only`), so Atelier is open source. Only add libraries whose license fits with it, and run `npm run licenses` after changing dependencies: it rewrites `THIRD-PARTY-LICENSES.txt`, which is installed with the app.
 
 Ask me before adding any dependency. For each one, say what it does, roughly how much it adds, and why we can't do without it.
 
@@ -80,7 +81,7 @@ Ask me before adding any dependency. For each one, say what it does, roughly how
 - **Running without the store's launcher** (goal: less memory while playing): the "…" menu on a Steam or Epic game's page has "Start without Steam/Epic Games", off by default. Never remove or trick a game's copy protection or sign-in, so the switch is locked for games with Steam's protection built in, with anti-cheat, or whose program can't be told apart. Games that need their store keep starting through it.
 - **Library folders:** folders the user adds in Settings only fill "Found on this PC" in Add a game. Nothing is added by itself.
 - **After a game closes,** Atelier doesn't reopen by itself (decided in Phase 4): it could pop up after a crash or a quick restart.
-- **Counting playtime:** Windows tells the helper which window comes to the front (an out-of-context `SetWinEventHook`, so no code goes into other programs). If its program is in a game's folder, a session starts, whoever started the game. It ends when the game's programs end or none has a window. While a game runs, the session is saved every minute, because my PC sometimes loses power. Sleep isn't counted. Sessions under a minute aren't kept.
+- **Counting playtime:** Windows tells the helper which window comes to the front (an out-of-context `SetWinEventHook`, so no code goes into other programs). If its program is in a game's folder, a session starts, whoever started the game. It ends when the game's programs end or none has a window. While a game runs, the session is saved every minute, because a PC can lose power. Sleep isn't counted. Sessions under a minute aren't kept.
 - **Hours are never counted twice:** for Steam and Epic games the total is the store's number plus only the time the store wasn't counting, which the helper checks every minute. The rule and its tests are in `crates/core/src/playtime.rs`.
 - **The helper outlives the window.** It runs until sign-out, or until "Count playtime" is turned off. "Start with Windows" (off by default) starts only the helper. `atelier-helper.exe --stop` makes it save and exit; the installer and `npm run build:helper` use that.
 - **Screenshots:** Steam's are matched by game number. Game Bar's are matched by the time of a play session, then by file name. Atelier only reads them.
@@ -149,7 +150,7 @@ Work on **one phase at a time**. Don't start the next phase until I say so.
   - Turn downloads off (`downloads` = `0` in the `settings` table) before opening a library of made-up games, so they never reach Steam's servers.
   - Never start my real games in a test. Use the stand-in: `cargo build --release -p atelier-helper --example stand-in-game`.
   - Measure memory after a clean start: with the debugging port open and screenshots taken, the same window showed 94 MB instead of 78.
-  - My antivirus is Kaspersky, and Atelier isn't signed. If a built program disappears or won't start, check Kaspersky's reports first.
+  - Atelier isn't signed, so an antivirus may remove a built program. If one disappears or won't start, check the antivirus' reports first.
 
 ## Performance log
 
