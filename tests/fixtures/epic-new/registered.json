@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Kitbash Racer™",
+    "folder": "%ROOT%\\Kitbash Racer",
+    "app_id": "kit:item01:Kestrel"
+  },
+  {
+    "name": "Unreal Engine 5.6",
+    "folder": "%ROOT%\\Kitbash Racer",
+    "app_id": "ue:item02:UE_5.6"
+  },
+  {
+    "name": "Moved Away",
+    "folder": "%ROOT%\\Moved Away",
+    "app_id": "kit:item03:Away"
+  },
+  {
+    "name": "No Id",
+    "folder": "%ROOT%\\Kitbash Racer",
+    "app_id": ""
+  }
+]

@@ -1,0 +1,10 @@
+//! Code shared by the launcher window and the background helper.
+
+pub mod detect;
+pub mod instance;
+pub mod library;
+pub mod log;
+pub mod paths;
+pub mod source;
+pub mod store;
+pub mod theme;

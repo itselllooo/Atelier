@@ -1,0 +1,24 @@
+[
+  {
+    "id": "1207658930",
+    "name": "Lighthouse Keeper",
+    "exe": "%ROOT%\\Lighthouse Keeper\\keeper.exe",
+    "path": "%ROOT%\\Lighthouse Keeper",
+    "working_dir": "",
+    "launch_param": "-windowed",
+    "depends_on": ""
+  },
+  {
+    "id": "1207658931",
+    "name": "Lighthouse Keeper: Soundtrack",
+    "exe": "%ROOT%\\Lighthouse Keeper DLC\\nothing.exe",
+    "path": "%ROOT%\\Lighthouse Keeper DLC",
+    "depends_on": "1207658930"
+  },
+  {
+    "id": "1207658932",
+    "name": "Uninstalled Game",
+    "exe": "%ROOT%\\Uninstalled Game\\game.exe",
+    "path": "%ROOT%\\Uninstalled Game"
+  }
+]

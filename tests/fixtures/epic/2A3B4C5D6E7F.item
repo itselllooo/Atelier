@@ -1,0 +1,13 @@
+{
+	"FormatVersion": 0,
+	"bIsIncompleteInstall": false,
+	"LaunchExecutable": "",
+	"DisplayName": "Kitbash Racer Soundtrack",
+	"InstallLocation": "%ROOT%\\Kitbash Racer Soundtrack",
+	"InstallSize": 8123456789,
+	"AppName": "KestrelOST",
+	"CatalogNamespace": "ns01",
+	"CatalogItemId": "item01",
+	"MainGameAppName": "Kestrel",
+	"AppCategories": ["public", "addons"]
+}

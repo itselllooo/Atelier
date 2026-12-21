@@ -1,0 +1,13 @@
+{
+	"FormatVersion": 0,
+	"bIsIncompleteInstall": true,
+	"LaunchExecutable": "Game.exe",
+	"DisplayName": "Half Finished",
+	"InstallLocation": "%ROOT%\\Half Finished",
+	"InstallSize": 8123456789,
+	"AppName": "HalfFinished",
+	"CatalogNamespace": "ns01",
+	"CatalogItemId": "item01",
+	"MainGameAppName": "HalfFinished",
+	"AppCategories": ["public", "games"]
+}
