@@ -6,10 +6,10 @@ Claude Code reads this file at the start of every session. It holds the decision
 
 Update this at the end of each phase, so a new chat can start from it.
 
-- **Phases 1 to 3 are done.** Next is **Phase 4: Playtime and screenshots**, when I say so.
+- **Phases 1 to 4 are done.** Next is **Phase 5: Microsoft Store / Xbox games**, when I say so.
 - Nothing is pushed or published yet. All work is local commits on `main`.
-- The code: `crates/core` (database, store detection, reading what stores answer; no Tauri, all unit-tested), `src-tauri` (the window's commands, downloads, pictures, starting games), `crates/helper` (the background helper, which only waits for now), `src` (the interface: `pages`, `components`, `lib/backend.ts` with every command the interface can call). The README lists the commands.
-- Not tried by hand yet: the GitHub workflow, a real SteamGridDB key (only tested with made-up answers), GOG games (none on my PC), and the file picker and drag and drop in Add a game.
+- The code: `crates/core` (database, store detection, reading what stores answer; no Tauri, all unit-tested), `src-tauri` (the window's commands, downloads, pictures, starting games), `crates/helper` (the background helper, which counts playtime), `src` (the interface: `pages`, `components`, `lib/backend.ts` with every command the interface can call). The README lists the commands.
+- Not tried by hand yet: the GitHub workflow, a real SteamGridDB key (only tested with made-up answers), GOG games (none on my PC), and the file picker and drag and drop in Add a game. From Phase 4: counting real games, sleeping and restarting during a game, Game Bar screenshots, "Start with Windows", and updating an installed Atelier while its helper runs.
 
 ## What we're building
 
@@ -66,12 +66,16 @@ Ask me before adding any dependency. For each one, say what it does, roughly how
 - **Microsoft Store / Xbox:** list installed app packages, identify games (for example by `MicrosoftGame.config` or the XboxGames folder), and launch through `shell:AppsFolder\<PackageFamilyName>!<AppId>`. This is the hardest one and has its own phase.
 - **Manual `.exe`:** the user picks the file, then edits its name and artwork.
 - **Starting a game:** Atelier asks Windows to open the store's address or the program, then checks once a second, for at most two minutes, whether a program from the game's folder is running. Only then does the window close (or minimize, per the setting). If nothing starts, the window stays open and says so.
-- **Steam's own data:** Steam keeps covers, last-played dates and playtime on the PC. Atelier reads them, so Steam games have artwork and hours without any internet. Other stores' games show when they were last started from Atelier until Phase 4 counts playtime.
-- **Epic's own data:** the new launcher's `cache\prod\catalog-cache.json` has titles, descriptions and picture links, and `last-played.json` the dates. Its `longDescription` can be about another version of the game (Fortnite's is about mobile), so use `description`.
+- **Steam's own data:** Steam keeps covers, last-played dates and playtime on the PC. Atelier reads them, so Steam games have artwork and hours without any internet.
+- **Epic's own data:** the new launcher's `cache\prod\catalog-cache.json` has titles, descriptions and picture links, `last-played.json` the dates, and `cache\prod\account\<id>\playtime-cache.json` the hours (in seconds). Its `longDescription` can be about another version of the game (Fortnite's is about mobile), so use `description`.
 - **Not games:** Steam lists apps like OBS Studio as if they were games. Atelier hides entries that only have software genres in Steam's store. Settings lists every hidden game, with a button to show it.
 - **Running without the store's launcher** (goal: less memory while playing): the "…" menu on a Steam or Epic game's page has "Start without Steam/Epic Games", off by default. Never remove or trick a game's copy protection or sign-in, so the switch is locked for games with Steam's protection built in, with anti-cheat, or whose program can't be told apart. Games that need their store keep starting through it.
 - **Library folders:** folders the user adds in Settings only fill "Found on this PC" in Add a game. Nothing is added by itself.
 - **After a game closes,** Atelier doesn't reopen by itself (decided in Phase 4): it could pop up after a crash or a quick restart.
+- **Counting playtime:** Windows tells the helper which window comes to the front (an out-of-context `SetWinEventHook`, so no code goes into other programs). If its program is in a game's folder, a session starts, whoever started the game. It ends when the game's programs end or none has a window. While a game runs, the session is saved every minute, because my PC sometimes loses power. Sleep isn't counted. Sessions under a minute aren't kept.
+- **Hours are never counted twice:** for Steam and Epic games the total is the store's number plus only the time the store wasn't counting, which the helper checks every minute. The rule and its tests are in `crates/core/src/playtime.rs`.
+- **The helper outlives the window.** It runs until sign-out, or until "Count playtime" is turned off. "Start with Windows" (off by default) starts only the helper. `atelier-helper.exe --stop` makes it save and exit; the installer and `npm run build:helper` use that.
+- **Screenshots:** Steam's are matched by game number. Game Bar's are matched by the time of a play session, then by file name. Atelier only reads them.
 - **The official launchers are left alone.** Atelier never closes Steam, Epic or GOG Galaxy, and never changes their settings. Decided in Phase 4: too much work for what it gives. Don't propose it again.
 - Every detector must handle a missing store, moved folders, broken manifests and non-English paths without crashing. Log problems and skip the bad entry.
 - Write unit tests for each parser using sample manifest files in `tests/fixtures/`.
@@ -113,7 +117,7 @@ Work on **one phase at a time**. Don't start the next phase until I say so.
 1. **Groundwork** (done): scaffold the Tauri + React + TypeScript project and the helper binary; design tokens and base components from the design; app shell and navigation; SQLite setup; README; `.gitignore`; a GitHub Actions workflow that builds the Windows installer; first memory baseline.
 2. **Library** (done): Steam, Epic and GOG detection; adding a `.exe`; launching games; library grid, recently played, search, filter by store, sort; the launcher window closes when a game starts; empty, loading and "store not found" states.
 3. **Game details** (done): metadata, artwork, trailers (click to play), photos, reviews, caching, offline and "no metadata" states; Settings screen for API keys. Also: hide non-games (by their genres in Steam's store), library folders in Settings and the "Found on this PC" list in Add a game, edit and remove for added games, and artwork for Epic and GOG games.
-4. **Playtime and screenshots:** the helper records play sessions in SQLite; playtime on the details page; screenshot gallery from Steam's and Xbox Game Bar's screenshot folders, matched to each game. The game page also gets "Your screenshots" and the "Last 12 weeks" chart from the design.
+4. **Playtime and screenshots** (done): the helper records play sessions in SQLite; playtime on the details page; screenshot gallery from Steam's and Xbox Game Bar's screenshot folders, matched to each game. The game page also gets "Your screenshots" and the "Last 12 weeks" chart from the design.
 5. **Microsoft Store / Xbox games.**
 6. **"Will it run on your PC?":** read the user's hardware, compare it with the game's requirements, and show green/yellow/red with a short explanation. Make clear it's an estimate.
 7. **Performance overlay:** PresentMon in the helper, the overlay window (compact and expanded), and its settings (position, size, which stats).
@@ -135,7 +139,9 @@ Work on **one phase at a time**. Don't start the next phase until I say so.
   - The `ATELIER_DATA_DIR` environment variable points Atelier at another data folder (database, covers, log), so tests never touch real data. Development builds use `atelier-dev.db` and release builds `atelier.db`. Problems found while scanning go to `atelier.log` in that folder.
   - `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` lets a script click through the real window and take screenshots.
   - Turn downloads off (`downloads` = `0` in the `settings` table) before opening a library of made-up games, so they never reach Steam's servers.
-  - Never start my real games in a test. Use a small stand-in program.
+  - Never start my real games in a test. Use the stand-in: `cargo build --release -p atelier-helper --example stand-in-game`.
+  - Measure memory after a clean start: with the debugging port open and screenshots taken, the same window showed 94 MB instead of 78.
+  - My antivirus is Kaspersky, and Atelier isn't signed. If a built program disappears or won't start, check Kaspersky's reports first.
 
 ## Performance log
 
@@ -146,3 +152,4 @@ Measure with `npm run measure`: installed or release build, one copy running, id
 | 1 | 69.6 MB (71.2 MB maximized at 1920x1080), 7 processes, ~0% CPU | 0.3 MB, 0% CPU | Baseline, 2026-12-20. The library is empty, so Phase 2 sets a second baseline once covers are on screen. |
 | 2 | 79.3 MB with 2 Steam games and their covers, ~0% CPU. 2,000 test games: 83.8 MB at the top, 122 MB after scrolling through all of them | 0.3 MB, 0% CPU | +14% over Phase 1, explained: the covers on screen (graphics process +3 MB, page process +3.6 MB) and the larger interface. This is the new baseline with covers. WebView2's graphics picture cache is capped at 32 MB (it held 78 MB after a full scroll), and cover files aren't kept in WebView2's memory. |
 | 3 | 79.5 MB with 5 games, ~0% CPU. 2,000 test games: 82.7 MB at the top, 125 MB after scrolling through all of them | 0.3 MB, 0% CPU | Same as Phase 2. A game's page: 86 MB. While a trailer plays: 142 MB. After leaving it: about 130 MB, then 114 MB after 50 seconds and still falling. The video itself is gone from the page; what stays is graphics memory that WebView2 gives back slowly. Decoding without the graphics card (`--disable-accelerated-video-decode`) saved nothing. It all goes when a game starts, because the window closes. |
+| 4 | 77.5 MB with 3 games, ~0% CPU | 0.7 MB, 0% CPU, also while counting 3 games | Same as Phase 3 for the window. The helper grew by 0.4 MB because it now counts playtime. 2026-12-21. |
