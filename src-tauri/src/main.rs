@@ -4,13 +4,18 @@
 
 mod commands;
 mod covers;
+mod details;
 mod files;
+mod game;
 mod helper;
 mod launch;
 mod library;
 mod memory;
+mod net;
 mod processes;
 mod scan;
+mod secrets;
+mod settings;
 mod window;
 
 use std::time::Duration;
@@ -48,6 +53,7 @@ fn main() {
         .manage(database)
         .manage(scan::Scanner::default())
         .manage(launch::Launches::default())
+        .manage(details::Fetcher::default())
         .register_asynchronous_uri_scheme_protocol("cover", |context, request, responder| {
             covers::serve(context.app_handle(), &request, responder);
         })
@@ -65,6 +71,20 @@ fn main() {
             library::add_game,
             library::remove_game,
             library::find_steam,
+            game::open_page,
+            game::retry_details,
+            game::set_favorite,
+            game::set_hidden,
+            game::edit_game,
+            game::open_folder,
+            game::direct_start,
+            game::set_direct_start,
+            settings::settings_overview,
+            settings::add_library_folder,
+            settings::remove_library_folder,
+            settings::found_on_pc,
+            settings::clear_artwork,
+            settings::set_steamgriddb_key,
             launch::play,
             launch::stop_waiting,
         ])
@@ -81,7 +101,10 @@ fn main() {
                 })
                 .unwrap_or(true);
             if scan_now {
+                // Asks the stores about new games when it's done.
                 scan::start(app.handle());
+            } else {
+                details::request_rest(app.handle());
             }
             Ok(())
         })

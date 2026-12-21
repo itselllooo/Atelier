@@ -517,6 +517,17 @@ impl Store {
         Ok(())
     }
 
+    /// Games that show their title because no cover was found.
+    pub fn without_cover(&self) -> Result<Vec<i64>, StoreError> {
+        let mut select = self.connection.prepare(&format!(
+            "SELECT id FROM games WHERE {SHOWN} AND cover_choice = 'auto' AND {COVER} IS NULL"
+        ))?;
+        let ids = select
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(ids)
+    }
+
     /// Installed games nobody has asked a store about yet.
     pub fn without_details(&self) -> Result<Vec<i64>, StoreError> {
         let mut select = self.connection.prepare(
@@ -748,6 +759,11 @@ fn added_id(target: &str) -> String {
     target.trim().to_lowercase()
 }
 
+/// A short stable fingerprint of a text, like a link.
+pub fn text_key(text: &str) -> String {
+    fingerprint(text.bytes())
+}
+
 /// A short stable fingerprint of an artwork file's path and its last change.
 pub fn artwork_key(path: &str) -> String {
     let modified = std::fs::metadata(path)
@@ -755,9 +771,13 @@ pub fn artwork_key(path: &str) -> String {
         .ok()
         .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
         .map_or(0, |time| time.as_secs());
-    // FNV-1a: tiny, and the same on every run.
+    fingerprint(path.bytes().chain(modified.to_le_bytes()))
+}
+
+/// FNV-1a: tiny, and the same on every run.
+fn fingerprint(bytes: impl Iterator<Item = u8>) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in path.bytes().chain(modified.to_le_bytes()) {
+    for byte in bytes {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }

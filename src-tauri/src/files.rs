@@ -23,7 +23,10 @@ use windows::core::{HSTRING, Interface, PCWSTR, w};
 pub enum Picker {
     Game,
     Picture,
+    /// Where Steam is.
     Folder,
+    /// A folder with games.
+    Library,
 }
 
 /// Windows' own "Open" dialog, attached to `owner`. `None` if cancelled.
@@ -57,8 +60,13 @@ pub fn pick(owner: Option<HWND>, picker: Picker) -> Option<String> {
                     dialog.SetTitle(w!("Choose a cover picture")).ok()?;
                     dialog.SetOptions(options | FOS_FORCEFILESYSTEM).ok()?;
                 }
-                Picker::Folder => {
-                    dialog.SetTitle(w!("Choose the folder Steam is in")).ok()?;
+                Picker::Folder | Picker::Library => {
+                    let title = if matches!(picker, Picker::Library) {
+                        w!("Choose a folder with games")
+                    } else {
+                        w!("Choose the folder Steam is in")
+                    };
+                    dialog.SetTitle(title).ok()?;
                     dialog
                         .SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)
                         .ok()?;
