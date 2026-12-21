@@ -46,6 +46,33 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE games ADD COLUMN wide_source TEXT;
      UPDATE games SET sort_title = lower(title);
      CREATE INDEX games_by_title ON games (sort_title);",
+    // 3: the game page. What the user changes (custom_*, cover_choice, hidden,
+    // favorite, direct_start) is kept apart from what a scan writes, so a scan
+    // never undoes it. hidden is NULL until the user decides: then not_a_game
+    // does.
+    "ALTER TABLE games ADD COLUMN custom_title TEXT;
+     ALTER TABLE games ADD COLUMN cover_choice TEXT NOT NULL DEFAULT 'auto'
+         CHECK (cover_choice IN ('auto', 'plain', 'picture'));
+     ALTER TABLE games ADD COLUMN custom_cover TEXT;
+     ALTER TABLE games ADD COLUMN hero_source TEXT;
+     ALTER TABLE games ADD COLUMN logo_source TEXT;
+     ALTER TABLE games ADD COLUMN fetched_cover TEXT;
+     ALTER TABLE games ADD COLUMN fetched_wide TEXT;
+     ALTER TABLE games ADD COLUMN fetched_hero TEXT;
+     ALTER TABLE games ADD COLUMN hidden INTEGER;
+     ALTER TABLE games ADD COLUMN not_a_game INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE games ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE games ADD COLUMN achievements_done INTEGER;
+     ALTER TABLE games ADD COLUMN achievements_total INTEGER;
+     ALTER TABLE games ADD COLUMN direct_start INTEGER NOT NULL DEFAULT 0;
+     UPDATE games SET custom_cover = cover_source, cover_choice = 'picture', cover_source = NULL
+         WHERE store = 'custom' AND cover_source IS NOT NULL;
+     CREATE TABLE metadata (
+         game_id    INTEGER PRIMARY KEY REFERENCES games (id) ON DELETE CASCADE,
+         fetched_at INTEGER NOT NULL,
+         details    TEXT,
+         reviews    TEXT
+     ) STRICT;",
 ];
 
 #[derive(Debug)]

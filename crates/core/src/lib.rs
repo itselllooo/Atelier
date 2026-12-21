@@ -4,6 +4,7 @@ pub mod detect;
 pub mod instance;
 pub mod library;
 pub mod log;
+pub mod metadata;
 pub mod paths;
 pub mod source;
 pub mod store;
