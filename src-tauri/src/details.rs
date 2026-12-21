@@ -10,7 +10,7 @@ use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use atelier_core::library::{Artwork, CoverChoice, GamePage};
-use atelier_core::metadata::{Details, epic, steam, steamgriddb};
+use atelier_core::metadata::{Details, Reviews, epic, steam, steamgriddb};
 use atelier_core::source::Source;
 use atelier_core::{log, paths};
 use serde::Serialize;
@@ -126,23 +126,36 @@ pub fn state(app: &AppHandle, id: i64) -> PageState {
         .state::<Database>()
         .with(|store| store.details(id))
         .ok()
-        .flatten()
-        .filter(|saved| saved.at > 0);
+        .flatten();
     let on = downloads_on(app);
     let failed = app.state::<Fetcher>().lock().failed.get(&id).copied();
-    let old = saved
+    let incomplete = saved
         .as_ref()
-        .is_none_or(|saved| crate::now() - saved.at > FRESH);
-    if on && old && failed.is_none() {
+        .is_none_or(|saved| is_old(saved.at) || needs_reviews(app, id, saved.value.as_ref()));
+    if on && incomplete && failed.is_none() {
         request(app, id);
     }
     match (saved, failed) {
         (Some(saved), _) if saved.value.is_some() => PageState::Ready,
-        (Some(_), _) => PageState::Nothing,
-        (None, _) if !on => PageState::Off,
-        (None, Some(failure)) => failure,
-        (None, None) => PageState::Loading,
+        (Some(saved), _) if saved.at > 0 => PageState::Nothing,
+        (_, _) if !on => PageState::Off,
+        (_, Some(failure)) => failure,
+        (_, None) => PageState::Loading,
     }
+}
+
+fn is_old(at: i64) -> bool {
+    crate::now() - at > FRESH
+}
+
+/// The rest of the library is asked about without reviews: those only matter
+/// once someone opens the page.
+fn needs_reviews(app: &AppHandle, id: i64, details: Option<&Details>) -> bool {
+    details.is_some_and(|details| details.steam_appid.is_some())
+        && app
+            .state::<Database>()
+            .with(|store| store.reviews(id))
+            .is_ok_and(|saved| saved.is_none_or(|saved| saved.value.is_none()))
 }
 
 fn run(app: &AppHandle) {
@@ -196,28 +209,52 @@ fn fetch(app: &AppHandle, id: i64, with_reviews: bool) -> Result<(), Error> {
     let Ok(Some(game)) = database.with(|store| store.game(id)) else {
         return Ok(());
     };
-    let details = ask(&game)?;
-    let appid = details.as_ref().and_then(|d| d.steam_appid.clone());
-    let was_software = details.as_ref().is_some_and(|details| details.software);
-    if let Err(error) =
-        database.with(|store| store.save_details(id, details.as_ref(), crate::now()))
+    let saved = database.with(|store| store.details(id)).ok().flatten();
+    if let Some(details) = saved
+        .filter(|saved| !is_old(saved.at))
+        .and_then(|saved| saved.value)
+        && needs_reviews(app, id, Some(&details))
     {
-        log::write(&format!("Details couldn't be saved: {error}"));
+        return if with_reviews {
+            fetch_reviews(app, id, &details)
+        } else {
+            Ok(())
+        };
     }
-    let art = details.map(|details| details.art).unwrap_or_default();
-    let new_art = download_art(app, &game, &art);
+    let details = ask(&game)?;
+    let was_software = details.as_ref().is_some_and(|details| details.software);
+    match database.with(|store| store.save_details(id, details.as_ref(), crate::now())) {
+        Ok(false) => {}
+        // The new pictures may be fewer than the old ones.
+        Ok(true) => forget_pictures(id),
+        Err(error) => log::write(&format!("Details couldn't be saved: {error}")),
+    }
+    let details = details.unwrap_or_default();
+    let new_art = download_art(app, &game, &details.art);
     if new_art || was_software {
         let _ = app.emit("library-changed", ());
     }
 
-    if with_reviews && let Some(appid) = appid {
-        match steam::reviews(&net::text(&steam::reviews_url(&appid))?) {
-            Ok(reviews) => {
-                let _ = database.with(|store| store.save_reviews(id, &reviews));
-            }
-            Err(problem) => log::write(&format!("Steam's reviews can't be read: {problem}")),
-        }
+    if with_reviews {
+        fetch_reviews(app, id, &details)?;
     }
+    Ok(())
+}
+
+fn fetch_reviews(app: &AppHandle, id: i64, details: &Details) -> Result<(), Error> {
+    let Some(appid) = &details.steam_appid else {
+        return Ok(());
+    };
+    // An answer that can't be read counts as "no reviews", not as a reason to
+    // ask again each time the page opens.
+    let reviews =
+        steam::reviews(&net::text(&steam::reviews_url(appid))?).unwrap_or_else(|problem| {
+            log::write(&format!("Steam's reviews can't be read: {problem}"));
+            Reviews::default()
+        });
+    let _ = app
+        .state::<Database>()
+        .with(|store| store.save_reviews(id, &reviews));
     Ok(())
 }
 
@@ -329,6 +366,15 @@ fn cover_from_steamgriddb(app: &AppHandle, title: &str) -> Option<Vec<u8>> {
         log::write(&format!("SteamGridDB: {problem}"));
         None
     })
+}
+
+/// Deletes a game's downloaded pictures.
+fn forget_pictures(id: i64) {
+    if let Some(folder) = paths::downloads() {
+        for name in ["cover", "wide", "hero"] {
+            let _ = std::fs::remove_file(folder.join(format!("{id}-{name}.img")));
+        }
+    }
 }
 
 /// Writes a download to disk, whole or not at all.

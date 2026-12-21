@@ -364,8 +364,25 @@ impl Store {
             .optional()?)
     }
 
-    pub fn edit(&self, id: i64, edit: &Edit) -> Result<(), StoreError> {
+    /// True if the stores should be asked again: for a new name, or for a cover
+    /// that wasn't wanted before.
+    pub fn edit(&self, id: i64, edit: &Edit) -> Result<bool, StoreError> {
         let title = edit.title.trim();
+        let ask_again = self.connection.query_row(
+            &format!(
+                "SELECT {TITLE} != ?2 OR (?3 = 'auto' AND cover_choice != 'auto')
+                 FROM games WHERE id = ?1"
+            ),
+            params![id, title, edit.cover.as_str()],
+            |row| row.get(0),
+        )?;
+        if ask_again {
+            // Remembered, for when there's no internet now.
+            self.connection.execute(
+                "UPDATE metadata SET fetched_at = 0 WHERE game_id = ?1",
+                [id],
+            )?;
+        }
         self.connection.execute(
             // Typing the store's own name again goes back to following it.
             "UPDATE games SET
@@ -384,7 +401,7 @@ impl Store {
                 edit.args.as_deref().filter(|args| !args.trim().is_empty()),
             ],
         )?;
-        Ok(())
+        Ok(ask_again)
     }
 
     pub fn set_favorite(&self, id: i64, on: bool) -> Result<(), StoreError> {
@@ -466,12 +483,39 @@ impl Store {
             }))
     }
 
+    /// Saves what a store answered. "Nothing" never erases what was known, for
+    /// games that left the store or that got a name of the user's own.
+    ///
+    /// True if this is about a different game than before, after a new name.
+    /// Then the old reviews and pictures are forgotten.
     pub fn save_details(
         &self,
         id: i64,
         details: Option<&Details>,
         now: i64,
-    ) -> Result<(), StoreError> {
+    ) -> Result<bool, StoreError> {
+        let old = self.details(id)?.and_then(|saved| saved.value);
+        if details.is_none() && old.is_some() {
+            self.connection.execute(
+                "UPDATE metadata SET fetched_at = ?2 WHERE game_id = ?1",
+                [id, now],
+            )?;
+            return Ok(false);
+        }
+        let other_game = old
+            .zip(details)
+            .is_some_and(|(old, new)| old.steam_appid != new.steam_appid);
+        if other_game {
+            self.connection.execute(
+                "UPDATE metadata SET reviews = NULL WHERE game_id = ?1",
+                [id],
+            )?;
+            self.connection.execute(
+                "UPDATE games SET fetched_cover = NULL, fetched_wide = NULL, fetched_hero = NULL
+                 WHERE id = ?1",
+                [id],
+            )?;
+        }
         self.connection.execute(
             "INSERT INTO metadata (game_id, fetched_at, details) VALUES (?1, ?2, ?3)
              ON CONFLICT (game_id) DO UPDATE SET
@@ -482,7 +526,8 @@ impl Store {
                 details.and_then(|details| serde_json::to_string(details).ok())
             ],
         )?;
-        self.set_column("not_a_game", id, details.is_some_and(|d| d.software))
+        self.set_column("not_a_game", id, details.is_some_and(|d| d.software))?;
+        Ok(other_game)
     }
 
     pub fn save_reviews(&self, id: i64, reviews: &Reviews) -> Result<(), StoreError> {
@@ -1111,6 +1156,44 @@ mod tests {
         assert!(store.without_details().unwrap().is_empty());
         store.forget_downloads().unwrap();
         assert_eq!(store.without_details().unwrap(), [id]);
+    }
+
+    #[test]
+    fn a_new_name_replaces_details_only_when_a_store_knows_it() {
+        let store = store();
+        store
+            .sync_source(Source::Epic, &[found("1", "Alpha", None, None)], 1)
+            .unwrap();
+        let id = store.page(&Query::default(), 0, 1).unwrap()[0].id;
+        let game = |appid: &str| Details {
+            steam_appid: Some(appid.into()),
+            ..Details::default()
+        };
+        let rename = |title: &str| {
+            let edit = Edit {
+                title: title.into(),
+                cover: CoverChoice::Auto,
+                picture: None,
+                args: None,
+            };
+            store.edit(id, &edit).unwrap()
+        };
+        assert!(!store.save_details(id, Some(&game("10")), 10).unwrap());
+        store.save_reviews(id, &Reviews::default()).unwrap();
+        store.save_picture(id, Artwork::Cover, "a.img").unwrap();
+        assert!(!rename("Alpha"), "the same name");
+
+        assert!(rename("My Alpha"));
+        assert_eq!(store.without_details().unwrap(), [id], "asked again");
+        assert!(!store.save_details(id, None, 20).unwrap());
+        assert_eq!(store.details(id).unwrap().unwrap().value, Some(game("10")));
+        assert_eq!(store.details(id).unwrap().unwrap().at, 20);
+        assert!(store.reviews(id).unwrap().unwrap().value.is_some());
+
+        assert!(rename("Beta"));
+        assert!(store.save_details(id, Some(&game("20")), 30).unwrap());
+        assert_eq!(store.reviews(id).unwrap().unwrap().value, None);
+        assert_eq!(store.artwork_source(id, Artwork::Cover).unwrap(), None);
     }
 
     #[test]
