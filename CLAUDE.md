@@ -19,7 +19,9 @@ A Windows desktop launcher that puts every installed game in one library:
 
 Features: main menu/library, game details page (artwork, trailers, photos, the user's own screenshots, reviews, playtime), a "Will it run on your PC?" check, an optional FPS/performance overlay, and a yearly "Wrapped" recap like Spotify Wrapped.
 
-**The top priority is a low memory footprint.** Users run this next to games, so every decision must respect the performance rules below.
+**What Atelier is about: simplicity.** One cool, calm place for all your games. That's what the README, the website and the app's own words say. Don't sell it on memory numbers, FPS gains or "optimizing" the PC.
+
+**Atelier itself still has to be light.** It runs next to games, so every decision must respect the performance rules below. That's how we build it, not how we advertise it.
 
 ## Tech stack
 
@@ -69,7 +71,8 @@ Ask me before adding any dependency. For each one, say what it does, roughly how
 - **Not games:** Steam lists apps like OBS Studio as if they were games. Atelier hides entries that only have software genres in Steam's store. Settings lists every hidden game, with a button to show it.
 - **Running without the store's launcher** (goal: less memory while playing): the "…" menu on a Steam or Epic game's page has "Start without Steam/Epic Games", off by default. Never remove or trick a game's copy protection or sign-in, so the switch is locked for games with Steam's protection built in, with anti-cheat, or whose program can't be told apart. Games that need their store keep starting through it.
 - **Library folders:** folders the user adds in Settings only fill "Found on this PC" in Add a game. Nothing is added by itself.
-- **After a game closes,** Atelier doesn't reopen by itself. Revisit in Phase 4, when the helper knows when a game ends.
+- **After a game closes,** Atelier doesn't reopen by itself (decided in Phase 4): it could pop up after a crash or a quick restart.
+- **The official launchers are left alone.** Atelier never closes Steam, Epic or GOG Galaxy, and never changes their settings. Decided in Phase 4: too much work for what it gives. Don't propose it again.
 - Every detector must handle a missing store, moved folders, broken manifests and non-English paths without crashing. Log problems and skip the bad entry.
 - Write unit tests for each parser using sample manifest files in `tests/fixtures/`.
 
@@ -110,7 +113,7 @@ Work on **one phase at a time**. Don't start the next phase until I say so.
 1. **Groundwork** (done): scaffold the Tauri + React + TypeScript project and the helper binary; design tokens and base components from the design; app shell and navigation; SQLite setup; README; `.gitignore`; a GitHub Actions workflow that builds the Windows installer; first memory baseline.
 2. **Library** (done): Steam, Epic and GOG detection; adding a `.exe`; launching games; library grid, recently played, search, filter by store, sort; the launcher window closes when a game starts; empty, loading and "store not found" states.
 3. **Game details** (done): metadata, artwork, trailers (click to play), photos, reviews, caching, offline and "no metadata" states; Settings screen for API keys. Also: hide non-games (by their genres in Steam's store), library folders in Settings and the "Found on this PC" list in Add a game, edit and remove for added games, and artwork for Epic and GOG games.
-4. **Playtime and screenshots:** the helper records play sessions in SQLite; playtime on the details page; screenshot gallery from Steam's and Xbox Game Bar's screenshot folders, matched to each game. Also: **close the store after a game starts** (about 10 seconds later), so Steam, Epic or GOG Galaxy doesn't use memory while playing. Only close a store that wasn't already open, always by asking it to exit normally, never by killing it. First test on real games what happens to a running game when its store closes: games with the store's protection or online play may stop. Where they do, close the store when the game ends instead. **Settings gets a switch to turn this on or off**, added together with the feature, because a switch that does nothing would mislead people. The game page also gets "Your screenshots" and the "Last 12 weeks" chart from the design.
+4. **Playtime and screenshots:** the helper records play sessions in SQLite; playtime on the details page; screenshot gallery from Steam's and Xbox Game Bar's screenshot folders, matched to each game. The game page also gets "Your screenshots" and the "Last 12 weeks" chart from the design.
 5. **Microsoft Store / Xbox games.**
 6. **"Will it run on your PC?":** read the user's hardware, compare it with the game's requirements, and show green/yellow/red with a short explanation. Make clear it's an estimate.
 7. **Performance overlay:** PresentMon in the helper, the overlay window (compact and expanded), and its settings (position, size, which stats).
