@@ -1,0 +1,36 @@
+.select {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--text-secondary);
+}
+
+.select select {
+  height: var(--size-control-m);
+  /* Room for the arrow, which sits on top. */
+  padding: 0 36px 0 var(--space-12);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  appearance: none;
+  font: var(--type-label);
+  letter-spacing: var(--track-label);
+  text-align-last: end;
+}
+
+.select select:hover {
+  background: var(--bg-raised);
+}
+
+.select option {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.select .icon {
+  position: absolute;
+  right: 0;
+  margin-right: var(--space-4);
+  pointer-events: none;
+}

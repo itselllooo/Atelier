@@ -1,0 +1,61 @@
+.app {
+  display: flex;
+  height: 100%;
+}
+
+.app-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The page scrolls under the title bar, which lets clicks through except on
+   its drag area and buttons. */
+.page {
+  height: 100%;
+  padding: 56px var(--space-40) var(--space-40);
+  overflow-y: auto;
+  outline: none;
+}
+
+@media (max-height: 800px) {
+  .page {
+    padding-top: var(--space-48);
+  }
+}
+
+.titlebar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  height: var(--size-titlebar);
+  background: var(--bg-canvas);
+}
+
+.titlebar-drag {
+  flex: 1;
+}
+
+.page-banner {
+  margin-bottom: var(--space-24);
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: 60vh;
+  text-align: center;
+}
+
+.message-title {
+  font: var(--type-title-1);
+  letter-spacing: var(--track-display);
+}
+
+.message-text {
+  max-width: 520px;
+  color: var(--text-secondary);
+}

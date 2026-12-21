@@ -1,0 +1,29 @@
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12) var(--space-24);
+}
+
+.page-header-title {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-12);
+  min-width: max-content;
+}
+
+.page-title {
+  font: var(--type-title-1);
+  letter-spacing: var(--track-display);
+}
+
+.page-note {
+  color: var(--text-secondary);
+}
+
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}

@@ -1,0 +1,21 @@
+/* Fixed colors: badges look the same in both themes and on any artwork. */
+.store-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--fixed-plate-border);
+  border-radius: var(--radius-cover);
+  background: var(--fixed-plate);
+  color: var(--fixed-on-plate);
+  font: var(--type-caption-strong);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.store-badge-logo {
+  width: 28px;
+  padding: 0;
+  border-radius: var(--radius-control);
+}

@@ -1,0 +1,32 @@
+.list-group {
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  min-height: var(--space-64);
+  padding: var(--space-12) var(--space-20);
+}
+
+.list-row + .list-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.list-row-leading {
+  display: flex;
+  color: var(--text-secondary);
+}
+
+.list-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.list-row-description {
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  letter-spacing: 0;
+}

@@ -1,0 +1,36 @@
+.sort-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  height: var(--size-control-m);
+  padding: 0 var(--space-16);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+  font: var(--type-label-strong);
+  letter-spacing: var(--track-label);
+  white-space: nowrap;
+}
+
+.sort-button:hover {
+  background: var(--bg-hover);
+}
+
+.sort-button:has(:focus-visible) {
+  outline: var(--focus-width) solid var(--accent-base);
+}
+
+/* The real menu covers the button, invisible, so a click opens it. */
+.sort-button select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sort-button option {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}

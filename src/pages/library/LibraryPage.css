@@ -1,0 +1,134 @@
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.library-search {
+  width: 320px;
+}
+
+@media (max-width: 1480px) {
+  .library-search {
+    width: 240px;
+  }
+}
+
+.library-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.library-heading {
+  font: var(--type-title-2);
+  letter-spacing: var(--track-title-2);
+}
+
+/* 3 cards at 1280, 4 at 1920. */
+.recent-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--size-cover-gutter);
+}
+
+.recent-row > :nth-child(4) {
+  display: none;
+}
+
+@media (min-width: 1560px) {
+  .recent-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .recent-row > :nth-child(4) {
+    display: block;
+  }
+}
+
+.game-grid {
+  position: relative;
+}
+
+.game-grid-cell {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.game-grid-placeholder {
+  display: grid;
+  gap: var(--size-cover-gutter);
+}
+
+.library-no-results {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-16);
+  padding-top: var(--space-24);
+}
+
+.scan-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  min-height: var(--size-control-m);
+}
+
+.scan-line-text {
+  font: var(--type-label);
+  letter-spacing: var(--track-label);
+}
+
+.scan-line-track {
+  width: 240px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+}
+
+.scan-line-fill {
+  height: 100%;
+  background: var(--accent-base);
+  transform-origin: left;
+  transition: transform var(--motion-slide) ease-out;
+}
+
+.scan-line-count {
+  color: var(--text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: 0;
+}
+
+.empty-library {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-32);
+  padding-top: 18vh;
+  text-align: center;
+}
+
+.empty-library-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.empty-library-actions {
+  display: flex;
+  gap: var(--space-12);
+}
+
+.empty-library-stores {
+  width: min(560px, 100%);
+  text-align: start;
+}
+
+.empty-library-found {
+  display: flex;
+  color: var(--status-good);
+}

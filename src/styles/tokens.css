@@ -1,0 +1,139 @@
+/* Design tokens, from the variables in design/AtelierDesktop.fig.
+   Contrast: don't put --text-tertiary or --border-control on --bg-hover, those
+   pairs fall just short of WCAG AA. */
+
+:root {
+  /* Spacing */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+
+  /* Radii */
+  --radius-placeholder: 4px;
+  --radius-cover: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-dialog: 16px;
+  --radius-full: 999px;
+
+  /* Sizes. The design file's size/sidebar (248) and size/cover-width (200) are
+     out of date: its screens use an 80px sidebar and covers that fill 6 to 8
+     columns. */
+  --size-sidebar: 80px;
+  --size-titlebar: 40px;
+  --size-cover-gutter: 32px;
+  --size-control-m: 36px;
+  --size-control-l: 52px;
+
+  /* Type: weight size/line-height family */
+  --font: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  --type-display: 600 56px/64px var(--font);
+  --type-title-1: 600 32px/40px var(--font);
+  --type-number: 600 28px/34px var(--font);
+  --type-title-2: 600 22px/28px var(--font);
+  --type-title-3: 600 17px/24px var(--font);
+  --type-body-strong: 600 15px/22px var(--font);
+  --type-body: 400 15px/22px var(--font);
+  --type-label-strong: 600 14px/20px var(--font);
+  --type-label: 500 14px/20px var(--font);
+  --type-caption-strong: 500 13px/18px var(--font);
+  --type-caption: 400 13px/18px var(--font);
+
+  /* Letter spacing that goes with the sizes above */
+  --track-display: -0.02em;
+  --track-title-2: -0.014em;
+  --track-title-3: -0.008em;
+  --track-body: -0.003em;
+  --track-label: -0.002em;
+
+  /* Motion */
+  --motion-hover: 100ms;
+  --motion-toggle: 120ms;
+  --motion-page: 150ms;
+  --motion-slide: 200ms;
+
+  /* Focus ring */
+  --focus-width: 3px;
+
+  /* The same in both themes: store badges, controls on artwork, the overlay */
+  --fixed-plate: #17181b;
+  --fixed-on-plate: #ffffff;
+  --fixed-on-plate-muted: #c4c7cf;
+  --fixed-scrim: #000000;
+  --fixed-plate-border: #4a4d55;
+  --fixed-plate-border-hover: #a4a8b2;
+  --fixed-track: #565a63;
+  --fixed-overlay-plate: rgb(23 24 27 / 0.92);
+  --fixed-close-hover: #c42b1c;
+
+  /* Wrapped slides */
+  --wrapped-cobalt: #1f3fa8;
+  --wrapped-cobalt-muted: #c9d3f5;
+  --wrapped-plum: #5a2b63;
+  --wrapped-plum-muted: #e6cfea;
+  --wrapped-forest: #17583f;
+  --wrapped-forest-muted: #cde5da;
+  --wrapped-ochre: #e2a32b;
+  --wrapped-ochre-muted: #3d2e08;
+  --wrapped-brick: #9e2f22;
+  --wrapped-brick-muted: #f6d5cf;
+
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.45);
+  --shadow-message: 0 6px 20px rgb(0 0 0 / 0.32);
+}
+
+/* Dark, the default */
+:root {
+  color-scheme: dark;
+  --bg-canvas: #111214;
+  --bg-sidebar: #18191c;
+  --bg-surface: #1d1e22;
+  --bg-raised: #282a2f;
+  --bg-hover: #33353b;
+  --border-subtle: #2c2e34;
+  --border-control: #747985;
+  --text-primary: #f5f5f7;
+  --text-secondary: #b9bcc5;
+  --text-tertiary: #989ca7;
+  --action-bg: #f5f5f7;
+  --action-text: #111214;
+  --accent-base: #5aa2ff;
+  --accent-on: #0b1220;
+  --status-good: #5ccb84;
+  --status-good-bg: #16301f;
+  --status-warn: #f2c04c;
+  --status-warn-bg: #352b12;
+  --status-bad: #ff8a80;
+  --status-bad-bg: #3d1c1b;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-canvas: #f5f5f7;
+  --bg-sidebar: #eaeaed;
+  --bg-surface: #ffffff;
+  --bg-raised: #e9eaed;
+  --bg-hover: #dedfe4;
+  --border-subtle: #dcdde2;
+  --border-control: #7c808a;
+  --text-primary: #17181b;
+  --text-secondary: #474a52;
+  --text-tertiary: #5c606a;
+  --action-bg: #17181b;
+  --action-text: #ffffff;
+  --accent-base: #0b5fc4;
+  --accent-on: #ffffff;
+  --status-good: #17693a;
+  --status-good-bg: #dff2e6;
+  --status-warn: #7a4f00;
+  --status-warn-bg: #fbeed0;
+  --status-bad: #ae2219;
+  --status-bad-bg: #fbe3e1;
+}

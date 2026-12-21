@@ -1,0 +1,130 @@
+.game-card {
+  position: relative;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.game-card-open {
+  display: block;
+  width: 100%;
+  text-align: start;
+}
+
+.game-card-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-cover);
+  background: var(--bg-raised);
+}
+
+/* Hover and focus outline the cover. It never scales or tilts. */
+.game-card-cover::after {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--text-primary);
+  border-radius: calc(var(--radius-cover) + 2px);
+  opacity: 0;
+  content: '';
+  transition: opacity var(--motion-hover);
+}
+
+.game-card:hover .game-card-open .game-card-cover::after {
+  opacity: 1;
+}
+
+.game-card-open:focus-visible {
+  outline: none;
+}
+
+.game-card-open:focus-visible .game-card-cover {
+  outline: var(--focus-width) solid var(--accent-base);
+}
+
+.game-card-open:focus-visible .game-card-cover::after {
+  opacity: 0;
+}
+
+.game-card-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.store-missing .game-card-art {
+  opacity: 0.35;
+}
+
+.game-card-badge {
+  position: absolute;
+  bottom: var(--space-8);
+  left: var(--space-8);
+  display: flex;
+}
+
+.game-card-notice {
+  position: absolute;
+  top: var(--space-8);
+  left: var(--space-8);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-8);
+  border-radius: var(--radius-cover);
+  background: var(--status-warn-bg);
+  font: var(--type-caption-strong);
+  letter-spacing: 0;
+}
+
+.game-card-notice .icon {
+  color: var(--status-warn);
+}
+
+/* Placed from the top, because the text below the cover has its own height:
+   the cover is 3/2 of the card's width, minus the button and an 8px margin. */
+.game-card-play {
+  position: absolute;
+  top: calc(150cqw - 48px);
+  right: var(--space-8);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--fixed-on-plate);
+  color: var(--fixed-plate);
+  opacity: 0;
+  transition: opacity var(--motion-hover);
+}
+
+.game-card:hover .game-card-play,
+.game-card:focus-within .game-card-play {
+  opacity: 1;
+}
+
+.game-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-12);
+}
+
+.game-card-title,
+.game-card-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-card-title {
+  font: var(--type-label-strong);
+  letter-spacing: var(--track-label);
+}
+
+.game-card-meta {
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  letter-spacing: 0;
+}
