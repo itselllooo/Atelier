@@ -48,10 +48,10 @@ pub fn details(item: &str, catalog: &str) -> Result<Option<Details>, String> {
             .map(plain_text)
             .filter(|text| !text.is_empty())
     };
-    // Epic often repeats the title as the description.
+    // Epic often repeats the title as the description. Its longDescription can
+    // be about something else: Fortnite's is about the mobile version.
     let title = text("title");
-    let description = text("longDescription")
-        .or_else(|| text("description"))
+    let description = text("description")
         .filter(|description| Some(description) != title.as_ref())
         .unwrap_or_default();
     Ok(Some(Details {
