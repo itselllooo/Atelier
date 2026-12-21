@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { Dialog } from '../../components/Dialog';
-import { IconButton } from '../../components/IconButton';
 import { Icon } from '../../icons/Icon';
 import { onlineArtUrl, type GameDetails, type GamePageData } from '../../lib/backend';
+import { LargePicture, Viewer } from './Viewer';
 import './Media.css';
 
 interface MediaProps {
@@ -57,12 +56,30 @@ export function Media({ game, details, trailerAsked }: MediaProps) {
         ))}
       </div>
       {open !== undefined && (
-        <MediaDialog
-          game={game}
-          details={details}
+        <Viewer
+          title={game.title}
           start={open}
+          total={total}
           onClose={() => setOpen(undefined)}
-        />
+        >
+          {(at) =>
+            at < trailers.length ? (
+              <TrailerPlayer key={at} game={game} details={details} index={at} />
+            ) : (
+              <LargePicture
+                key={at}
+                src={onlineArtUrl(
+                  game.id,
+                  'full',
+                  at - trailers.length,
+                  Math.min(window.innerWidth, 1920),
+                )}
+                alt={`Photo ${at - trailers.length + 1} of ${game.title}`}
+                problem="This photo couldn’t load. Is there an internet connection?"
+              />
+            )
+          }
+        </Viewer>
       )}
     </section>
   );
@@ -168,69 +185,5 @@ function TrailerPlayer({
         {failed ? 'The trailer couldn’t load. Click to try again.' : trailer.name}
       </span>
     </button>
-  );
-}
-
-function MediaDialog({
-  game,
-  details,
-  start,
-  onClose,
-}: {
-  game: MediaProps['game'];
-  details: GameDetails;
-  start: number;
-  onClose: () => void;
-}) {
-  const [at, setAt] = useState(start);
-  const total = details.trailers.length + details.photos.length;
-  const move = (step: number) => setAt((now) => (now + step + total) % total);
-  const photo = at - details.trailers.length;
-
-  return (
-    <Dialog labelledBy="media-dialog-title" onClose={onClose} wide>
-      <div
-        className="media-dialog"
-        onKeyDown={(event) => {
-          // The arrow keys belong to the video while it has focus.
-          if (event.target instanceof HTMLVideoElement) return;
-          if (event.key === 'ArrowRight') move(1);
-          if (event.key === 'ArrowLeft') move(-1);
-        }}
-      >
-        <div className="media-dialog-header">
-          <h2 id="media-dialog-title" className="media-dialog-title">
-            {game.title}
-          </h2>
-          <p className="game-section-note" role="status">
-            {at + 1} of {total}
-          </p>
-          <IconButton icon="chevron-left" label="Previous" onClick={() => move(-1)} />
-          <IconButton icon="chevron-right" label="Next" onClick={() => move(1)} data-autofocus />
-          <IconButton icon="x" label="Close" onClick={onClose} />
-        </div>
-        <div className="media-dialog-view">
-          {photo < 0 ? (
-            <TrailerPlayer key={at} game={game} details={details} index={at} />
-          ) : (
-            <FullPhoto key={at} game={game} index={photo} />
-          )}
-        </div>
-      </div>
-    </Dialog>
-  );
-}
-
-function FullPhoto({ game, index }: { game: MediaProps['game']; index: number }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return <p className="media-dialog-problem">This photo couldn’t load. Is there an internet connection?</p>;
-  }
-  return (
-    <img
-      src={onlineArtUrl(game.id, 'full', index, Math.min(window.innerWidth, 1920))}
-      alt={`Photo ${index + 1} of ${game.title}`}
-      onError={() => setFailed(true)}
-    />
   );
 }

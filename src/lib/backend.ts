@@ -13,9 +13,10 @@ export interface Startup {
   scanOnStart: boolean;
   closeOnPlay: boolean;
   downloads: boolean;
+  countPlaytime: boolean;
 }
 
-export type Flag = 'scanOnStart' | 'closeOnPlay' | 'downloads';
+export type Flag = 'scanOnStart' | 'closeOnPlay' | 'downloads' | 'countPlaytime';
 
 export interface GameRow {
   id: number;
@@ -66,6 +67,17 @@ export interface GamePageData {
   store: SourceState | null;
 }
 
+export interface PlayHistory {
+  /** Seconds played between each pair of moments asked for. */
+  weeks: number[];
+  last: { endedAt: number; seconds: number } | null;
+}
+
+export interface Screenshot {
+  key: string;
+  takenAt: number;
+}
+
 export interface DirectStart {
   on: boolean;
   needsStore: 'protection' | 'antiCheat' | 'noProgram' | null;
@@ -87,6 +99,9 @@ export interface SettingsOverview {
   artworkBytes: number;
   hasSteamgriddbKey: boolean;
   hidden: { id: number; source: Source; title: string; notAGame: boolean }[];
+  startWithWindows: boolean;
+  /** Playtime is only counted while the helper runs. */
+  helperRunning: boolean;
 }
 
 export interface Query {
@@ -175,6 +190,12 @@ export const setFavorite = (id: number, on: boolean) => invoke<void>('set_favori
 export const setHidden = (id: number, on: boolean) => invoke<void>('set_hidden', { id, on });
 export const editGame = (id: number, edit: GameEdit) => invoke<void>('edit_game', { id, edit });
 export const openFolder = (id: number) => invoke<void>('open_folder', { id });
+export const playHistory = (id: number, edges: number[]) =>
+  invoke<PlayHistory>('play_history', { id, edges });
+/** The user's own, the newest first. */
+export const screenshots = (id: number) => invoke<Screenshot[]>('screenshots', { id });
+export const openScreenshotsFolder = (id: number) =>
+  invoke<void>('open_screenshots_folder', { id });
 /** `null` for games that never need a store. */
 export const directStart = (id: number) => invoke<DirectStart | null>('direct_start', { id });
 export const setDirectStart = (id: number, on: boolean) =>
@@ -187,6 +208,8 @@ export const removeLibraryFolder = (path: string) =>
   invoke<void>('remove_library_folder', { path });
 /** Programs in the library folders that aren't in the library yet. */
 export const foundOnPc = () => invoke<{ name: string; file: string }[]>('found_on_pc');
+export const setStartWithWindows = (on: boolean) =>
+  invoke<void>('set_start_with_windows', { on });
 export const clearArtwork = () => invoke<void>('clear_artwork');
 /** Checks the key first. An empty one removes it. */
 export const saveSteamGridDbKey = (key: string) => invoke<void>('set_steamgriddb_key', { key });
@@ -215,6 +238,10 @@ export function onlineArtUrl(
   cssWidth: number,
 ): string {
   return `http://cover.localhost/${id}/${kind}/${index}/${pixels(cssWidth)}`;
+}
+
+export function screenshotUrl(id: number, key: string, cssWidth: number, full = false): string {
+  return `http://cover.localhost/${id}/${full ? 'shotfull' : 'shot'}/${key}/${pixels(cssWidth)}`;
 }
 
 /** The picture last chosen in a dialog, for its preview. */

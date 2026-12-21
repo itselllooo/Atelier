@@ -1,0 +1,102 @@
+.weeks {
+  padding: var(--space-20);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+}
+
+.weeks-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.weeks-heading {
+  font: var(--type-title-3);
+  letter-spacing: var(--track-title-3);
+}
+
+.weeks-total {
+  color: var(--text-secondary);
+  font: var(--type-label);
+  letter-spacing: var(--track-label);
+  white-space: nowrap;
+}
+
+/* Room above the bars for their numbers. Half a gap sticks out on each side, so
+   the outer bars line up with the heading. */
+.weeks-bars {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  height: 116px;
+  margin: var(--space-12) calc(-1 * var(--space-4)) 0;
+  padding: 28px 0 0;
+  border-radius: var(--radius-placeholder);
+  list-style: none;
+}
+
+/* The whole column can be pointed at, not only its bar. */
+.week {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+}
+
+.week-bar {
+  flex: none;
+  width: calc(100% - var(--space-8));
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: var(--border-control);
+}
+
+/* A week without playing: a line, not a small bar. */
+.week-bar:not([style*='height']) {
+  height: 1px;
+  min-height: 0;
+  border-radius: 0;
+}
+
+.week-now .week-bar {
+  background: var(--accent-base);
+}
+
+.week-reading .week-bar {
+  background: var(--text-primary);
+}
+
+.week-value {
+  margin-bottom: var(--space-4);
+  color: var(--text-secondary);
+  font: var(--type-caption-strong);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.week-now .week-value {
+  color: var(--text-primary);
+}
+
+.weeks-months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin: var(--space-12) calc(-1 * var(--space-4)) 0;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  letter-spacing: 0;
+}
+
+.weeks-month {
+  grid-row: 1;
+  grid-column-end: span 3;
+  /* Lines up with the bar, which has half a gap on each side. */
+  padding: 0 var(--space-4);
+  white-space: nowrap;
+}
+
+.weeks-month-end {
+  text-align: end;
+}

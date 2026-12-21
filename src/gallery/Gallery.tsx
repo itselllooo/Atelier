@@ -18,10 +18,12 @@ import { Toast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
 import { Notice } from '../pages/game/Notice';
 import { ReviewList } from '../pages/game/ReviewList';
+import { WeeksChart } from '../pages/game/WeeksChart';
 import { ScanLine } from '../pages/library/ScanLine';
 import { SortButton } from '../pages/library/SortButton';
 import { Icon, type IconName } from '../icons/Icon';
 import { icons } from '../icons/icons';
+import { weekEdges } from '../lib/format';
 import { applyTheme, currentTheme, type Theme } from '../lib/theme';
 import { RailItem } from '../shell/Sidebar';
 import { WindowControls } from '../shell/WindowControls';
@@ -291,6 +293,18 @@ export function Gallery() {
             ]}
           />
         </div>
+      </Section>
+
+      <Section title="Last 12 weeks">
+        {[
+          [3, 5, 4, 6, 7, 6, 8, 5, 6, 6, 4, 5],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.7],
+          [0, 0, 1, 0, 0, 14, 0, 0, 0, 2, 0, 0],
+        ].map((hours, index) => (
+          <div key={index} className="gallery-weeks">
+            <WeeksChart weeks={hours.map((h) => h * 3600)} edges={weekEdges()} />
+          </div>
+        ))}
       </Section>
 
       <Section title="Library controls">

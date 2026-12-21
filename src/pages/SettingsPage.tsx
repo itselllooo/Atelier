@@ -16,6 +16,7 @@ import {
   saveSteamGridDbKey,
   saveTheme,
   setHidden,
+  setStartWithWindows,
   settingsOverview,
   useBackendEvent,
   type Flag,
@@ -45,9 +46,10 @@ export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
 
   useEffect(() => {
     loadStartup().then(
-      ({ scanOnStart, closeOnPlay, downloads }) =>
-        setFlags({ scanOnStart, closeOnPlay, downloads }),
-      () => setFlags({ scanOnStart: true, closeOnPlay: true, downloads: true }),
+      ({ scanOnStart, closeOnPlay, downloads, countPlaytime }) =>
+        setFlags({ scanOnStart, closeOnPlay, downloads, countPlaytime }),
+      () =>
+        setFlags({ scanOnStart: true, closeOnPlay: true, downloads: true, countPlaytime: true }),
     );
   }, []);
 
@@ -178,14 +180,36 @@ export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
                 trailing={toggle('scanOnStart', 'Look for new games on start')}
               />
               <ListRow
-                title="Free memory while a game runs"
-                description="Closes this window when a game starts. Off: minimizes it instead"
-                trailing={toggle('closeOnPlay', 'Free memory while a game runs')}
+                title="Close Atelier when a game starts"
+                description="Off: minimizes the window instead"
+                trailing={toggle('closeOnPlay', 'Close Atelier when a game starts')}
               />
+              {overview && flags.countPlaytime && (
+                <ListRow
+                  title="Start with Windows"
+                  description="Counts games you open without Atelier. No window opens"
+                  trailing={
+                    <Toggle
+                      label="Start with Windows"
+                      checked={overview.startWithWindows}
+                      onChange={(on) => saved(setStartWithWindows(on))}
+                    />
+                  }
+                />
+              )}
             </Section>
           )}
           {flags && overview && (
             <Section title="Privacy and downloads">
+              <ListRow
+                title="Count playtime"
+                description={
+                  flags.countPlaytime && !overview.helperRunning
+                    ? 'Not counting now: Atelier’s helper isn’t running. Try off and on again'
+                    : 'Saved only on this PC'
+                }
+                trailing={toggle('countPlaytime', 'Count playtime')}
+              />
               <ListRow
                 title="Download artwork and reviews"
                 description="Turn this off to keep Atelier fully offline"

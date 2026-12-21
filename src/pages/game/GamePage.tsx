@@ -6,21 +6,37 @@ import { StatTile } from '../../components/StatTile';
 import {
   findSteam,
   openPage,
+  playHistory,
   refreshLibrary,
   retryDetails,
+  screenshots,
   setFavorite,
   storeIsGone,
   useBackendEvent,
   type GamePageData,
   type GameRow,
+  type PlayHistory,
+  type Screenshot,
 } from '../../lib/backend';
-import { bytes, count, day, onDay, playtime, sourceNames, time } from '../../lib/format';
+import {
+  bytes,
+  count,
+  day,
+  duration,
+  onDay,
+  playtime,
+  sourceNames,
+  time,
+  weekEdges,
+} from '../../lib/format';
 import { EditGameDialog } from './EditGameDialog';
 import { GameMenu } from './GameMenu';
 import { Hero } from './Hero';
 import { Media } from './Media';
 import { Notice } from './Notice';
 import { ReviewList } from './ReviewList';
+import { Screenshots } from './Screenshots';
+import { WeeksChart } from './WeeksChart';
 import './GamePage.css';
 
 /** The slim bar's height, as in GamePage.css. */
@@ -38,6 +54,8 @@ interface GamePageProps {
 
 export function GamePage({ id, onBack, onPlay, onSettings, onMessage, onPinned }: GamePageProps) {
   const [page, setPage] = useState<GamePageData | null>();
+  const [history, setHistory] = useState<PlayHistory & { edges: number[] }>();
+  const [shots, setShots] = useState<Screenshot[]>();
   const [editing, setEditing] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [trailerAsked, setTrailerAsked] = useState(0);
@@ -46,9 +64,22 @@ export function GamePage({ id, onBack, onPlay, onSettings, onMessage, onPinned }
   const load = useCallback(() => {
     openPage(id).then(setPage, () => setPage(null));
   }, [id]);
+  // Both can change when a game ends, and neither holds up the rest.
+  const loadPlayed = useCallback(() => {
+    const edges = weekEdges();
+    playHistory(id, edges).then(
+      (played) => setHistory({ ...played, edges }),
+      () => undefined,
+    );
+    screenshots(id).then(setShots, () => undefined);
+  }, [id]);
   useEffect(load, [load]);
+  useEffect(loadPlayed, [loadPlayed]);
   useBackendEvent<number>('details-changed', (changed) => changed === id && load());
-  useBackendEvent('library-changed', load);
+  useBackendEvent('library-changed', () => {
+    load();
+    loadPlayed();
+  });
 
   // When Play scrolls out of view, a slim bar keeps it in reach.
   const shown = page != null;
@@ -85,6 +116,12 @@ export function GamePage({ id, onBack, onPlay, onSettings, onMessage, onPinned }
   const custom = game.source === 'custom';
   const store = sourceNames[game.source];
   const cantPlay = storeIsGone(game.source, page.store) && !game.directStart;
+
+  const thisWeek = playtime(Math.round((history?.weeks.at(-1) ?? 0) / 60));
+  // Steam and Epic also know about playing that Atelier didn't see.
+  const last = history?.last;
+  const sawLast = last != null && (game.lastPlayedAt ?? 0) - last.endedAt < 600;
+  const hasWeeks = history?.weeks.some((seconds) => seconds > 0) ?? false;
 
   const about: [string, string][] = [];
   if (details?.developers.length) about.push(['Developer', details.developers.join(', ')]);
@@ -164,20 +201,30 @@ export function GamePage({ id, onBack, onPlay, onSettings, onMessage, onPinned }
           </p>
         </div>
 
-        <div className={about.length > 0 || details?.description ? 'game-columns' : ''}>
+        <div className={about.length > 0 || details?.description || hasWeeks ? 'game-columns' : ''}>
           <div className="game-main">
             <div className="game-stats">
               {playtime(game.playtimeMinutes) && (
                 <StatTile
                   label="Playtime"
                   value={playtime(game.playtimeMinutes) ?? ''}
-                  note={`Counted by ${sourceNames[game.source]}`}
+                  note={
+                    thisWeek
+                      ? `${thisWeek} this week`
+                      : `Counted by ${game.source === 'steam' || game.source === 'epic' ? store : 'Atelier'}`
+                  }
                 />
               )}
               <StatTile
                 label="Last played"
                 value={game.lastPlayedAt ? day(game.lastPlayedAt) : 'Not yet'}
-                note={game.lastPlayedAt ? `At ${time(game.lastPlayedAt)}` : 'Press Play to start'}
+                note={
+                  !game.lastPlayedAt
+                    ? 'Press Play to start'
+                    : sawLast
+                      ? `For ${duration(last.seconds)}`
+                      : `At ${time(game.lastPlayedAt)}`
+                }
               />
               {game.achievementsTotal !== null && (
                 <StatTile
@@ -242,6 +289,7 @@ export function GamePage({ id, onBack, onPlay, onSettings, onMessage, onPinned }
               </section>
             )}
             {hasMedia && <Media game={game} details={details} trailerAsked={trailerAsked} />}
+            {shots && <Screenshots game={game} shots={shots} onError={fail} />}
             {reviews && reviews.items.length > 0 && (
               <section className="game-section" aria-labelledby="reviews-heading">
                 <div className="game-section-header">
@@ -260,24 +308,27 @@ export function GamePage({ id, onBack, onPlay, onSettings, onMessage, onPinned }
             )}
           </div>
 
-          {(about.length > 0 || details?.description) && (
+          {(about.length > 0 || details?.description || hasWeeks) && (
             <aside className="game-side">
-              <section className="about" aria-labelledby="about-heading">
-                <h2 id="about-heading" className="about-heading">
-                  About
-                </h2>
-                {details?.description && <p className="about-text">{details.description}</p>}
-                {about.length > 0 && (
-                  <dl className="about-rows">
-                    {about.map(([name, value]) => (
-                      <div key={name} className="about-row">
-                        <dt>{name}</dt>
-                        <dd>{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </section>
+              {history && hasWeeks && <WeeksChart weeks={history.weeks} edges={history.edges} />}
+              {(about.length > 0 || details?.description) && (
+                <section className="about" aria-labelledby="about-heading">
+                  <h2 id="about-heading" className="about-heading">
+                    About
+                  </h2>
+                  {details?.description && <p className="about-text">{details.description}</p>}
+                  {about.length > 0 && (
+                    <dl className="about-rows">
+                      {about.map(([name, value]) => (
+                        <div key={name} className="about-row">
+                          <dt>{name}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </section>
+              )}
             </aside>
           )}
         </div>
