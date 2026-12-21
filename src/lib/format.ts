@@ -13,6 +13,8 @@ const dayMonthYear = new Intl.DateTimeFormat(LOCALE, {
   year: 'numeric',
 });
 
+const monthName = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
+const dayMonthShort = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
 const clock = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
 export const sourceNames: Record<Source, string> = {
@@ -31,6 +33,49 @@ export function playtime(minutes: number | null): string | null {
   if (!minutes) return null;
   if (minutes < 60) return count(minutes, 'minute', 'minutes');
   return count(Math.round(minutes / 60), 'hour', 'hours');
+}
+
+/** "1 hour 50 minutes", "40 minutes". */
+export function duration(seconds: number): string {
+  const total = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return [
+    hours > 0 && count(hours, 'hour', 'hours'),
+    minutes > 0 && count(minutes, 'minute', 'minutes'),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** "8 h", "40 min", above a bar. */
+export function hoursShort(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+}
+
+/** The last 12 weeks: when each began, on Monday at midnight, and when the
+ * current one ends. */
+export function weekEdges(now = new Date()): number[] {
+  const monday = now.getDate() - ((now.getDay() + 6) % 7);
+  return Array.from({ length: 13 }, (_, week) =>
+    Math.floor(
+      new Date(now.getFullYear(), now.getMonth(), monday + 7 * (week - 11)).getTime() / 1000,
+    ),
+  );
+}
+
+/** "October" */
+export const month = (unixSeconds: number) => monthName.format(new Date(unixSeconds * 1000));
+
+/** "5 Oct" */
+export const weekOf = (unixSeconds: number) => dayMonthShort.format(new Date(unixSeconds * 1000));
+
+/** "Today, 21:14", "Friday, 23:02", "12 December". */
+export function taken(unixSeconds: number, now = new Date()): string {
+  const name = day(unixSeconds, now);
+  const recent = now.getTime() / 1000 - unixSeconds < 6 * 86_400;
+  return recent ? `${name}, ${time(unixSeconds)}` : name;
 }
 
 /** "Played today", "Played Friday", "Played 15 December". */
