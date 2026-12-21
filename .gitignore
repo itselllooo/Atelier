@@ -1,6 +1,12 @@
 # Mockup art and design files: never commit (see CLAUDE.md)
 /design/
 
+# Ads, the trailer and the scripts that make them
+/marketing/
+
+# Notes for Claude that only matter on one PC
+/CLAUDE.local.md
+
 # Build output
 /node_modules/
 /dist/
