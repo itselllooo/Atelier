@@ -1,0 +1,18 @@
+# Mockup art and design files: never commit (see CLAUDE.md)
+/design/
+
+# Build output
+/node_modules/
+/dist/
+/target/
+/src-tauri/gen/
+/src-tauri/binaries/
+
+# Local data and secrets
+*.db
+*.db-shm
+*.db-wal
+*.log
+.env
+.env.*
+/.claude/settings.local.json
