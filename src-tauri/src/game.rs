@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::commands::Database;
 use crate::details::{self, PageState};
+use crate::scan::{self, Scanner};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +21,8 @@ pub struct Page {
     details: Option<Details>,
     reviews: Option<Reviews>,
     state: PageState,
+    /// Whether the game's store is on this PC, once a scan has looked.
+    store: Option<scan::State>,
 }
 
 /// Everything known about a game now. If more can be downloaded, a
@@ -29,6 +32,7 @@ pub fn open_page(
     id: i64,
     app: AppHandle,
     database: State<'_, Database>,
+    scanner: State<'_, Scanner>,
 ) -> Result<Option<Page>, String> {
     let state = details::state(&app, id);
     database.with(|store| {
@@ -36,6 +40,7 @@ pub fn open_page(
             return Ok(None);
         };
         Ok(Some(Page {
+            store: scanner.state_of(game.row.source),
             game,
             details: store.details(id)?.and_then(|saved| saved.value),
             reviews: store.reviews(id)?.and_then(|saved| saved.value),
@@ -84,10 +89,7 @@ pub fn edit_game(
     if edit.title.trim().is_empty() {
         return Err("Give the game a name.".into());
     }
-    let before = database.with(|store| store.game(id))?;
-    database.with(|store| store.edit(id, &edit))?;
-    // Another name may be one the stores know.
-    if before.is_some_and(|before| before.row.title != edit.title.trim()) {
+    if database.with(|store| store.edit(id, &edit))? {
         details::request(&app, id);
     }
     let _ = app.emit("library-changed", ());
