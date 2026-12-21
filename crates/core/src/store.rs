@@ -73,6 +73,19 @@ const MIGRATIONS: &[&str] = &[
          details    TEXT,
          reviews    TEXT
      ) STRICT;",
+    // 4: play sessions. store_minutes is the store's own total when the
+    // session began, and uncounted_seconds the part the store didn't see.
+    // Together they keep hours from being counted twice (see playtime.rs).
+    "CREATE TABLE sessions (
+         id                INTEGER PRIMARY KEY,
+         game_id           INTEGER NOT NULL REFERENCES games (id) ON DELETE CASCADE,
+         started_at        INTEGER NOT NULL,
+         ended_at          INTEGER NOT NULL,
+         seconds           INTEGER NOT NULL,
+         uncounted_seconds INTEGER NOT NULL,
+         store_minutes     INTEGER
+     ) STRICT;
+     CREATE INDEX sessions_by_game ON sessions (game_id, started_at);",
 ];
 
 #[derive(Debug)]

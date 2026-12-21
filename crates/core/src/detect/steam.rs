@@ -62,7 +62,7 @@ pub fn scan(root: &Path) -> Scan {
         )),
     }
 
-    let account = recent_account(root).map(|account| root.join("userdata").join(account));
+    let account = account_folder(root);
     let play = account
         .as_deref()
         .map(|account| play_data(account, &mut problems))
@@ -260,7 +260,12 @@ pub fn achievements_in(json: &str) -> Option<(u32, u32)> {
     Some((count("nAchieved").unwrap_or(0).min(total), total))
 }
 
-/// The `userdata` folder of the account marked "most recent".
+/// Where Steam keeps the data of the account used last.
+pub fn account_folder(root: &Path) -> Option<PathBuf> {
+    recent_account(root).map(|account| root.join("userdata").join(account))
+}
+
+/// The number of the account marked "most recent".
 fn recent_account(root: &Path) -> Option<String> {
     const FIRST_ACCOUNT: u64 = 76_561_197_960_265_728;
     let from_login = read_text(&root.join("config").join("loginusers.vdf"))

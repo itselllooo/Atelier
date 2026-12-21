@@ -1,0 +1,7 @@
+{
+  "items": [
+    { "accountId": "account1", "artifactId": "Kestrel", "totalTime": 1239211 },
+    { "accountId": "account1", "artifactId": "Barely", "totalTime": 12 },
+    { "accountId": "account1", "artifactId": "Broken" }
+  ]
+}

@@ -7,27 +7,40 @@ use std::path::PathBuf;
 /// "delete app data" option covers both.
 pub const IDENTIFIER: &str = "app.atelier.launcher";
 
+/// Set by a development launcher for its helper, which is always a release
+/// build and couldn't tell by itself.
+pub const DEVELOPMENT: &str = "ATELIER_DEV";
+
 /// Development builds use their own file, so testing never touches real data.
-const DATABASE_FILE: &str = if cfg!(debug_assertions) {
-    "atelier-dev.db"
-} else {
-    "atelier.db"
-};
+pub fn is_development() -> bool {
+    cfg!(debug_assertions) || std::env::var_os(DEVELOPMENT).is_some()
+}
+
+/// The folder a test run keeps its data in, instead of the real one.
+pub fn test_dir() -> Option<PathBuf> {
+    std::env::var_os("ATELIER_DATA_DIR")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+}
 
 /// `%LOCALAPPDATA%\app.atelier.launcher`, or `None` if Windows doesn't say
 /// where local app data lives. The `ATELIER_DATA_DIR` environment variable
 /// points it elsewhere, for tests.
 pub fn data_dir() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os("ATELIER_DATA_DIR").filter(|dir| !dir.is_empty()) {
-        return Some(PathBuf::from(dir));
-    }
-    std::env::var_os("LOCALAPPDATA")
-        .filter(|dir| !dir.is_empty())
-        .map(|dir| PathBuf::from(dir).join(IDENTIFIER))
+    test_dir().or_else(|| {
+        std::env::var_os("LOCALAPPDATA")
+            .filter(|dir| !dir.is_empty())
+            .map(|dir| PathBuf::from(dir).join(IDENTIFIER))
+    })
 }
 
 pub fn database_file() -> Option<PathBuf> {
-    data_dir().map(|dir| dir.join(DATABASE_FILE))
+    let name = if is_development() {
+        "atelier-dev.db"
+    } else {
+        "atelier.db"
+    };
+    data_dir().map(|dir| dir.join(name))
 }
 
 /// Resized artwork, made from the stores' own files and from downloads.

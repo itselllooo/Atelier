@@ -13,6 +13,8 @@ use windows_sys::Win32::System::Threading::{
 pub struct Process {
     pub id: u32,
     pub parent: u32,
+    /// The program's file name, like `steam.exe`.
+    pub name: String,
 }
 
 pub fn running() -> Vec<Process> {
@@ -28,9 +30,15 @@ pub fn running() -> Vec<Process> {
         entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
         let mut more = Process32FirstW(snapshot, &mut entry) != 0;
         while more {
+            let end = entry
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(entry.szExeFile.len());
             processes.push(Process {
                 id: entry.th32ProcessID,
                 parent: entry.th32ParentProcessID,
+                name: String::from_utf16_lossy(&entry.szExeFile[..end]),
             });
             more = Process32NextW(snapshot, &mut entry) != 0;
         }
@@ -73,7 +81,25 @@ pub fn any_running_in(folder: &Path) -> bool {
         .any(|path| path.to_lowercase().starts_with(&folder))
 }
 
-fn folder_prefix(folder: &Path) -> String {
+/// Every running copy of one program.
+pub fn copies_of(program: &Path) -> Vec<u32> {
+    let Some(name) = program.file_name().map(|name| name.to_string_lossy()) else {
+        return Vec::new();
+    };
+    running()
+        .into_iter()
+        .filter(|process| process.name.eq_ignore_ascii_case(&name))
+        .filter(|process| {
+            program_path(process.id).is_some_and(|path| {
+                path.to_lowercase() == program.display().to_string().to_lowercase()
+            })
+        })
+        .map(|process| process.id)
+        .collect()
+}
+
+/// A folder as the start of every path inside it, in lowercase.
+pub fn folder_prefix(folder: &Path) -> String {
     let mut prefix = folder
         .display()
         .to_string()
