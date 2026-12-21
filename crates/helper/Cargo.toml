@@ -1,0 +1,13 @@
+[package]
+name = "atelier-helper"
+description = "Atelier's background helper: no window, sleeps until Windows wakes it"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+atelier-core.workspace = true
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_System_Threading",
+] }
