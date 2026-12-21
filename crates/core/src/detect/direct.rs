@@ -2,6 +2,7 @@
 //! uses. Atelier only does this when the game allows it: it never removes or
 //! tricks copy protection, sign-in or anti-cheat.
 
+use std::collections::VecDeque;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -68,12 +69,10 @@ struct Findings {
     programs: Vec<Program>,
     anti_cheat: bool,
     steam_library: bool,
-    seen: usize,
 }
 
 pub fn check(folder: &Path, title: &str) -> Direct {
-    let mut findings = Findings::default();
-    walk(folder, 0, &mut findings);
+    let findings = look_through(folder);
 
     let title = letters(title);
     let folder_name = folder
@@ -120,41 +119,57 @@ pub fn check(folder: &Path, title: &str) -> Direct {
     }
 }
 
-fn walk(folder: &Path, depth: usize, findings: &mut Findings) {
-    let Ok(entries) = std::fs::read_dir(folder) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        findings.seen += 1;
-        if findings.seen > MAX_FILES {
-            return;
-        }
-        let name = entry.file_name().to_string_lossy().to_lowercase();
-        let Ok(kind) = entry.file_type() else {
+/// Level by level, so the programs near the top are found first.
+fn look_through(folder: &Path) -> Findings {
+    let mut findings = Findings::default();
+    let mut folders = VecDeque::from([(folder.to_path_buf(), 0)]);
+    let mut seen = 0;
+    while let Some((folder, depth)) = folders.pop_front() {
+        let Ok(entries) = std::fs::read_dir(folder) else {
             continue;
         };
-        if ["easyanticheat", "battleye"]
-            .iter()
-            .any(|anti_cheat| name.starts_with(anti_cheat))
-            || name == "start_protected_game.exe"
-        {
-            findings.anti_cheat = true;
-        }
-        if kind.is_dir() {
-            if depth < DEPTH && !name.starts_with('_') && !name.starts_with('.') {
-                walk(&entry.path(), depth + 1, findings);
+        for entry in entries.flatten() {
+            seen += 1;
+            if seen > MAX_FILES {
+                return findings;
             }
-        } else if name.starts_with("steam_api") && name.ends_with(".dll") {
-            findings.steam_library = true;
-        } else if let Some(stem) = name.strip_suffix(".exe")
-            && !TOOLS.iter().any(|tool| stem.contains(tool))
-        {
-            findings.programs.push(Program {
-                path: entry.path(),
-                depth,
-                size: entry.metadata().map_or(0, |meta| meta.len()),
-            });
+            look_at(&entry, depth, &mut findings, &mut folders);
         }
+    }
+    findings
+}
+
+fn look_at(
+    entry: &std::fs::DirEntry,
+    depth: usize,
+    findings: &mut Findings,
+    folders: &mut VecDeque<(PathBuf, usize)>,
+) {
+    let name = entry.file_name().to_string_lossy().to_lowercase();
+    let Ok(kind) = entry.file_type() else {
+        return;
+    };
+    if ["easyanticheat", "battleye"]
+        .iter()
+        .any(|anti_cheat| name.starts_with(anti_cheat))
+        || name == "start_protected_game.exe"
+    {
+        findings.anti_cheat = true;
+    }
+    if kind.is_dir() {
+        if depth < DEPTH && !name.starts_with('_') && !name.starts_with('.') {
+            folders.push_back((entry.path(), depth + 1));
+        }
+    } else if name.starts_with("steam_api") && name.ends_with(".dll") {
+        findings.steam_library = true;
+    } else if let Some(stem) = name.strip_suffix(".exe")
+        && !TOOLS.iter().any(|tool| stem.contains(tool))
+    {
+        findings.programs.push(Program {
+            path: entry.path(),
+            depth,
+            size: entry.metadata().map_or(0, |meta| meta.len()),
+        });
     }
 }
 

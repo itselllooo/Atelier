@@ -11,7 +11,8 @@ use atelier_core::source::Source;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::commands::{Database, SCANNED_ONCE, STEAM_FOLDER};
+use crate::commands::{Database, SCANNED_AT, SCANNED_ONCE, STEAM_FOLDER};
+use crate::details;
 
 /// The stores, then the games the user added.
 pub const STEPS: usize = Source::SCANNED.len() + 1;
@@ -162,6 +163,7 @@ fn run(app: &AppHandle) {
     );
     let finished = database.with(|store| {
         store.check_added_games()?;
+        store.set_setting(SCANNED_AT, &now.to_string())?;
         store.set_flag(SCANNED_ONCE, true)
     });
     if let Err(error) = finished {
@@ -171,4 +173,5 @@ fn run(app: &AppHandle) {
     scanner.lock().statuses = statuses;
     scanner.set_progress(app, None);
     let _ = app.emit("library-changed", ());
+    details::request_rest(app);
 }

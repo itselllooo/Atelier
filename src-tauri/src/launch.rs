@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use atelier_core::detect::is_address;
+use atelier_core::detect::{direct, is_address};
 use atelier_core::library::GameLaunch;
 use atelier_core::source::Source;
 use serde::Serialize;
@@ -64,9 +64,13 @@ pub fn play(
     let game = database
         .with(|store| store.launch_info(id))?
         .ok_or("This game isn’t installed anymore. Press Refresh to update the library.")?;
-    if let Some(problem) = store_problem(game.source, scanner.state_of(game.source)) {
-        return Err(problem);
-    }
+    let game = match without_store(&game) {
+        Some(direct) => direct,
+        None => match store_problem(game.source, scanner.state_of(game.source)) {
+            Some(problem) => return Err(problem),
+            None => game,
+        },
+    };
     open(&game)?;
     let _ = database.with(|store| store.mark_played(id, crate::now()));
     let _ = app.emit("library-changed", ());
@@ -87,6 +91,22 @@ pub fn play(
         .or_else(|| files::program_folder(&game.target));
     std::thread::spawn(move || watch(&app, id, folder.as_deref(), &stop));
     Ok(())
+}
+
+/// The game's own program instead of its store's address, if the user chose
+/// that and the game still allows it. An update can change that.
+fn without_store(game: &GameLaunch) -> Option<GameLaunch> {
+    if !game.direct_start || !is_address(&game.target) {
+        return None;
+    }
+    let found = direct::check(Path::new(game.install_dir.as_deref()?), &game.title);
+    let program = found.program.filter(|_| found.needs_store.is_none())?;
+    Some(GameLaunch {
+        working_dir: program.parent().map(|dir| dir.display().to_string()),
+        target: program.display().to_string(),
+        args: None,
+        ..game.clone()
+    })
 }
 
 /// Stops waiting for the game to start. The window stays open.
@@ -275,6 +295,33 @@ mod tests {
             &AtomicBool::new(true),
         );
         assert_eq!(started, None);
+    }
+
+    #[test]
+    fn starts_the_program_only_when_asked_and_allowed() {
+        let folder = std::env::temp_dir().join(format!("atelier-direct-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("lanterns.exe"), b"MZ").unwrap();
+        let mut game = GameLaunch {
+            id: 1,
+            source: Source::Steam,
+            title: "Lanterns".into(),
+            target: "steam://rungameid/1".into(),
+            args: None,
+            working_dir: None,
+            install_dir: Some(folder.display().to_string()),
+            direct_start: false,
+        };
+        assert_eq!(without_store(&game), None);
+        game.direct_start = true;
+        let direct = without_store(&game).unwrap();
+        assert!(direct.target.ends_with("lanterns.exe"));
+        assert_eq!(direct.working_dir, game.install_dir);
+
+        // An update brings anti-cheat: back to the store.
+        std::fs::create_dir_all(folder.join("EasyAntiCheat")).unwrap();
+        assert_eq!(without_store(&game), None);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

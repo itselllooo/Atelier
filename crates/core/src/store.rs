@@ -163,6 +163,12 @@ impl Store {
         Ok(())
     }
 
+    pub fn remove_setting(&self, key: &str) -> Result<(), StoreError> {
+        self.connection
+            .execute("DELETE FROM settings WHERE key = ?1", [key])?;
+        Ok(())
+    }
+
     /// A yes/no setting, or `default` if it was never changed.
     pub fn flag(&self, key: &str, default: bool) -> Result<bool, StoreError> {
         Ok(self.setting(key)?.map_or(default, |value| value == "1"))

@@ -25,6 +25,7 @@ pub struct SourceCount {
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
     total: u32,
+    favorites: u32,
     counts: Vec<SourceCount>,
     recent: Vec<GameRow>,
     /// Empty until the first scan of this session ends.
@@ -37,7 +38,13 @@ pub fn library_overview(
     database: State<'_, Database>,
     scanner: State<'_, Scanner>,
 ) -> Result<Overview, String> {
-    let (counts, recent) = database.with(|store| Ok((store.counts()?, store.recent(RECENT)?)))?;
+    let (counts, recent, favorites) = database.with(|store| {
+        Ok((
+            store.counts()?,
+            store.recent(RECENT)?,
+            store.favorite_count()?,
+        ))
+    })?;
     let mut counts: Vec<SourceCount> = counts
         .into_iter()
         .map(|(source, count)| SourceCount { source, count })
@@ -46,6 +53,7 @@ pub fn library_overview(
     counts.sort_by_key(|count| count.source as u8);
     Ok(Overview {
         total: counts.iter().map(|count| count.count).sum(),
+        favorites,
         counts,
         recent,
         sources: scanner.statuses(),
@@ -126,6 +134,7 @@ pub fn add_game(
     }
     let id = database.with(|store| store.add_game(&game, crate::now()))?;
     let _ = app.emit("library-changed", ());
+    crate::details::request(&app, id);
     Ok(id)
 }
 

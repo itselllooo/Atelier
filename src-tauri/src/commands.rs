@@ -6,9 +6,9 @@ use atelier_core::paths;
 use atelier_core::store::{Store, StoreError};
 use atelier_core::theme::Theme;
 use serde::{Deserialize, Serialize};
-use tauri::{State, WebviewWindow};
+use tauri::{AppHandle, State, WebviewWindow};
 
-use crate::{memory, window};
+use crate::{details, memory, window};
 
 /// Look for new games each time Atelier starts.
 pub const SCAN_ON_START: &str = "scan_on_start";
@@ -16,6 +16,14 @@ pub const SCAN_ON_START: &str = "scan_on_start";
 pub const CLOSE_ON_PLAY: &str = "close_on_play";
 /// Set after the first scan, which always runs.
 pub const SCANNED_ONCE: &str = "scanned_once";
+/// When the last scan finished.
+pub const SCANNED_AT: &str = "scanned_at";
+/// Download artwork, details and reviews.
+pub const DOWNLOADS: &str = "downloads";
+/// Folders with games the user added by hand, one per line.
+pub const LIBRARY_FOLDERS: &str = "library_folders";
+/// The user's own key, encrypted.
+pub const STEAMGRIDDB_KEY: &str = "steamgriddb_key";
 /// Where Steam is, when the user pointed Atelier to it.
 pub const STEAM_FOLDER: &str = "steam_folder";
 
@@ -57,6 +65,7 @@ pub struct Startup {
     database_error: Option<String>,
     scan_on_start: bool,
     close_on_play: bool,
+    downloads: bool,
 }
 
 #[tauri::command(async)]
@@ -65,18 +74,21 @@ pub fn startup(database: State<'_, Database>) -> Startup {
         Ok((
             store.flag(SCAN_ON_START, true)?,
             store.flag(CLOSE_ON_PLAY, true)?,
+            store.flag(DOWNLOADS, true)?,
         ))
     });
     match flags {
-        Ok((scan_on_start, close_on_play)) => Startup {
+        Ok((scan_on_start, close_on_play, downloads)) => Startup {
             database_error: None,
             scan_on_start,
             close_on_play,
+            downloads,
         },
         Err(reason) => Startup {
             database_error: Some(reason),
             scan_on_start: true,
             close_on_play: true,
+            downloads: true,
         },
     }
 }
@@ -96,15 +108,28 @@ pub fn set_theme(
 pub enum Flag {
     ScanOnStart,
     CloseOnPlay,
+    Downloads,
 }
 
 #[tauri::command(async)]
-pub fn set_flag(flag: Flag, on: bool, database: State<'_, Database>) -> Result<(), String> {
+pub fn set_flag(
+    flag: Flag,
+    on: bool,
+    app: AppHandle,
+    database: State<'_, Database>,
+) -> Result<(), String> {
     let key = match flag {
         Flag::ScanOnStart => SCAN_ON_START,
         Flag::CloseOnPlay => CLOSE_ON_PLAY,
+        Flag::Downloads => DOWNLOADS,
     };
-    database.with(|store| store.set_flag(key, on))
+    database.with(|store| store.set_flag(key, on))?;
+    match flag {
+        Flag::Downloads if on => details::request_rest(&app),
+        Flag::Downloads => details::stop(&app),
+        _ => {}
+    }
+    Ok(())
 }
 
 /// Bytes of memory used by the launcher, its WebView2 processes and the helper.

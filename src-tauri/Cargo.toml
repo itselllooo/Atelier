@@ -13,10 +13,13 @@ atelier-core.workspace = true
 serde.workspace = true
 tauri = { version = "2", features = [] }
 # Tauri already includes this version: it adds Windows' own image resizing,
-# file dialog, shortcuts and program launching without another library.
+# downloads, key encryption, file dialog, shortcuts and program launching
+# without another library.
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Graphics_Imaging",
+  "Win32_Networking_WinHttp",
+  "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
