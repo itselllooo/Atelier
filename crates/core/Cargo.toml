@@ -3,6 +3,7 @@ name = "atelier-core"
 description = "Code shared by the Atelier launcher and its background helper"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]
