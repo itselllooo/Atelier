@@ -12,15 +12,17 @@ mod launch;
 mod library;
 mod memory;
 mod net;
-mod processes;
 mod scan;
+mod screenshots;
 mod secrets;
 mod settings;
+mod startup;
 mod window;
 
 use std::time::Duration;
 
 use atelier_core::instance::Instance;
+use atelier_core::playtime::COUNT_PLAYTIME;
 use tauri::Manager;
 
 use crate::commands::{Database, SCAN_ON_START, SCANNED_ONCE};
@@ -77,6 +79,9 @@ fn main() {
             game::set_hidden,
             game::edit_game,
             game::open_folder,
+            game::play_history,
+            screenshots::screenshots,
+            screenshots::open_screenshots_folder,
             game::direct_start,
             game::set_direct_start,
             settings::settings_overview,
@@ -85,16 +90,20 @@ fn main() {
             settings::found_on_pc,
             settings::clear_artwork,
             settings::set_steamgriddb_key,
+            settings::set_start_with_windows,
             launch::play,
             launch::stop_waiting,
         ])
         .setup(move |app| {
             window::create_or_restart(app.handle(), theme, attempt);
-            // The launcher works without its helper, so this isn't fatal.
-            if let Err(error) = helper::start() {
-                atelier_core::log::write(&format!("The background helper didn't start: {error}"));
-            }
+            helper::follow(app.handle());
             let database = app.state::<Database>();
+            if database
+                .with(|store| store.flag(COUNT_PLAYTIME, true))
+                .unwrap_or(false)
+            {
+                helper::start();
+            }
             let scan_now = database
                 .with(|store| {
                     Ok(store.flag(SCAN_ON_START, true)? || !store.flag(SCANNED_ONCE, false)?)

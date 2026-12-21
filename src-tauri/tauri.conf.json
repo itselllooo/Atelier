@@ -23,7 +23,7 @@
     "externalBin": ["binaries/atelier-helper"],
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },
-      "nsis": { "installMode": "currentUser" }
+      "nsis": { "installMode": "currentUser", "installerHooks": "installer.nsh" }
     }
   }
 }

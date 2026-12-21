@@ -6,6 +6,7 @@ use atelier_core::detect::direct::{self, NeedsStore};
 use atelier_core::detect::is_address;
 use atelier_core::library::{Edit, GamePage};
 use atelier_core::metadata::{Details, Reviews};
+use atelier_core::playtime::PlayHistory;
 use atelier_core::source::Source;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
@@ -47,6 +48,18 @@ pub fn open_page(
             state,
         }))
     })
+}
+
+/// How long a game was played between each pair of moments, and its last
+/// session. The interface knows the user's calendar, so it says where each week
+/// begins.
+#[tauri::command(async)]
+pub fn play_history(
+    id: i64,
+    edges: Vec<i64>,
+    database: State<'_, Database>,
+) -> Result<PlayHistory, String> {
+    database.with(|store| store.play_history(id, &edges))
 }
 
 /// Tries again after a failed download.
@@ -105,13 +118,18 @@ pub fn open_folder(id: i64, database: State<'_, Database>) -> Result<(), String>
         crate::files::program_folder(&game.target).map(|folder| folder.display().to_string())
     });
     match folder {
-        Some(folder) if Path::new(&folder).is_dir() => std::process::Command::new("explorer.exe")
-            .arg(folder)
-            .spawn()
-            .map(drop)
-            .map_err(|error| format!("The folder couldn’t be opened: {error}")),
+        Some(folder) if Path::new(&folder).is_dir() => show_folder(Path::new(&folder)),
         _ => Err("Atelier doesn’t know this game’s folder.".into()),
     }
+}
+
+/// Opens a folder in Windows' own file window.
+pub fn show_folder(folder: &Path) -> Result<(), String> {
+    std::process::Command::new("explorer.exe")
+        .arg(folder)
+        .spawn()
+        .map(drop)
+        .map_err(|error| format!("The folder couldn’t be opened: {error}"))
 }
 
 #[derive(Serialize)]

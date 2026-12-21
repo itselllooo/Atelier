@@ -6,6 +6,7 @@
 //! - `cover`, `wide`, `hero` and `logo` are files on this PC.
 //! - `photo/<n>`, `full/<n>` and `trailer/<n>` come from the game's details and
 //!   are downloaded the first time.
+//! - `shot/<key>` and `shotfull/<key>` are the user's own screenshots.
 //! - `/preview/cover/<width>` is the picture just chosen in a dialog, and only
 //!   that one: the page can't ask for any other file.
 //!
@@ -36,7 +37,7 @@ use windows::Win32::System::Com::{
 use windows::core::HSTRING;
 
 use crate::commands::{DOWNLOADS, Database};
-use crate::{details, net};
+use crate::{details, net, screenshots};
 
 /// The largest width kept: a full HD photo, or the picture on a game's page.
 const MAX_WIDTH: u32 = 1920;
@@ -55,6 +56,8 @@ enum Picture {
     Photo(i64, usize),
     FullPhoto(i64, usize),
     Trailer(i64, usize),
+    Shot(i64, u64),
+    FullShot(i64, u64),
 }
 
 impl Picture {
@@ -72,6 +75,15 @@ impl Picture {
                     _ => return None,
                 };
                 (Picture::Art(id.parse().ok()?, art), width)
+            }
+            [id, kind @ ("shot" | "shotfull"), key, width] => {
+                let (id, key) = (id.parse().ok()?, u64::from_str_radix(key, 16).ok()?);
+                let picture = if *kind == "shot" {
+                    Picture::Shot(id, key)
+                } else {
+                    Picture::FullShot(id, key)
+                };
+                (picture, width)
             }
             [id, kind, number, width] => {
                 let (id, number) = (id.parse().ok()?, number.parse().ok()?);
@@ -100,6 +112,8 @@ impl Picture {
             Picture::Photo(id, n) => format!("{id}-photo{n}"),
             Picture::FullPhoto(id, n) => format!("{id}-full{n}"),
             Picture::Trailer(id, n) => format!("{id}-trailer{n}"),
+            Picture::Shot(id, key) => format!("{id}-shot-{key:016x}"),
+            Picture::FullShot(id, key) => format!("{id}-shot-{key:016x}-full"),
         }
     }
 
@@ -108,8 +122,10 @@ impl Picture {
         match self {
             Picture::Preview | Picture::Art(_, Artwork::Cover) => Some((2, 3)),
             Picture::Art(_, Artwork::Wide) => Some((374, 175)),
-            Picture::Photo(..) | Picture::Trailer(..) => Some((16, 9)),
-            Picture::Art(_, Artwork::Hero | Artwork::Logo) | Picture::FullPhoto(..) => None,
+            Picture::Photo(..) | Picture::Trailer(..) | Picture::Shot(..) => Some((16, 9)),
+            Picture::Art(_, Artwork::Hero | Artwork::Logo)
+            | Picture::FullPhoto(..)
+            | Picture::FullShot(..) => None,
         }
     }
 
@@ -139,6 +155,9 @@ impl Picture {
                     .ok()
                     .flatten()
                     .map(PathBuf::from);
+            }
+            Picture::Shot(id, key) | Picture::FullShot(id, key) => {
+                return screenshots::file(&database, id, &format!("{key:016x}"));
             }
             Picture::Photo(id, n) | Picture::FullPhoto(id, n) | Picture::Trailer(id, n) => (id, n),
         };

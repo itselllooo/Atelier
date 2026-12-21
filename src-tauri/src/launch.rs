@@ -12,7 +12,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use atelier_core::detect::{direct, is_address};
+use atelier_core::instance::{LIBRARY_CHANGED, Signal};
 use atelier_core::library::GameLaunch;
+use atelier_core::processes;
 use atelier_core::source::Source;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -29,8 +31,8 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::commands::{CLOSE_ON_PLAY, Database};
+use crate::files;
 use crate::scan::{Scanner, State as ScanState};
-use crate::{files, processes};
 
 const WAIT: Duration = Duration::from_secs(120);
 const CHECK_EVERY: Duration = Duration::from_secs(1);
@@ -74,6 +76,9 @@ pub fn play(
     open(&game)?;
     let _ = database.with(|store| store.mark_played(id, crate::now()));
     let _ = app.emit("library-changed", ());
+    // Two games can share a program, like an emulator's: the helper takes the
+    // one played last.
+    Signal::send(LIBRARY_CHANGED);
 
     let stop = Arc::new(AtomicBool::new(false));
     if let Some(previous) = launches

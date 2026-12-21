@@ -1,21 +1,27 @@
 //! How much memory Atelier uses, measured like Task Manager's Memory column.
 
+use atelier_core::processes::{Process, copies_of, running};
 use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::System::ProcessStatus::{
     K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX, PROCESS_MEMORY_COUNTERS_EX2,
 };
 use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 
-use crate::processes::{Process, running};
+use crate::helper;
 
-/// Total for the launcher and every process it started: WebView2 runs as
-/// several processes, and the helper is one more.
+/// Total for the launcher, every process it started (WebView2 runs as several)
+/// and the helper, which may have been there before.
 pub fn in_use() -> Option<u64> {
-    let launcher = std::process::id();
-    let total: u64 = family(launcher, &running())
-        .into_iter()
-        .filter_map(private_memory)
-        .sum();
+    let mut members = family(std::process::id(), &running());
+    for helper in helper::program()
+        .map(|program| copies_of(&program))
+        .unwrap_or_default()
+    {
+        if !members.contains(&helper) {
+            members.push(helper);
+        }
+    }
+    let total: u64 = members.into_iter().filter_map(private_memory).sum();
     (total > 0).then_some(total)
 }
 
@@ -74,9 +80,16 @@ fn private_memory(process_id: u32) -> Option<u64> {
 mod tests {
     use super::*;
 
+    fn process(id: u32, parent: u32) -> Process {
+        Process {
+            id,
+            parent,
+            name: String::new(),
+        }
+    }
+
     #[test]
     fn finds_children_and_grandchildren_only() {
-        let process = |id, parent| Process { id, parent };
         let processes = [
             process(30, 20),
             process(20, 10),
@@ -91,11 +104,7 @@ mod tests {
 
     #[test]
     fn a_loop_of_reused_ids_still_ends() {
-        let processes = [
-            Process { id: 1, parent: 2 },
-            Process { id: 2, parent: 1 },
-            Process { id: 0, parent: 0 },
-        ];
+        let processes = [process(1, 2), process(2, 1), process(0, 0)];
         assert_eq!(family(1, &processes), [1, 2]);
     }
 

@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use atelier_core::instance::{LIBRARY_CHANGED, Signal};
 use atelier_core::library::{GameRow, NewGame, Query};
 use atelier_core::source::Source;
 use serde::{Deserialize, Serialize};
@@ -134,6 +135,7 @@ pub fn add_game(
     }
     let id = database.with(|store| store.add_game(&game, crate::now()))?;
     let _ = app.emit("library-changed", ());
+    Signal::send(LIBRARY_CHANGED);
     crate::details::request(&app, id);
     Ok(id)
 }
@@ -142,6 +144,7 @@ pub fn add_game(
 pub fn remove_game(id: i64, app: AppHandle, database: State<'_, Database>) -> Result<(), String> {
     database.with(|store| store.remove_added(id))?;
     let _ = app.emit("library-changed", ());
+    Signal::send(LIBRARY_CHANGED);
     Ok(())
 }
 

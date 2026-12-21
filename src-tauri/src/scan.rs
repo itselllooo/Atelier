@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 use atelier_core::detect::{self, Outcome};
+use atelier_core::instance::{LIBRARY_CHANGED, Signal};
 use atelier_core::log;
 use atelier_core::source::Source;
 use serde::Serialize;
@@ -173,5 +174,6 @@ fn run(app: &AppHandle) {
     scanner.lock().statuses = statuses;
     scanner.set_progress(app, None);
     let _ = app.emit("library-changed", ());
+    Signal::send(LIBRARY_CHANGED);
     details::request_rest(app);
 }

@@ -21,6 +21,24 @@ function isProgram(file) {
   return start.toString('latin1') === 'MZ';
 }
 
+// The helper keeps running after Atelier's window closes, and Windows doesn't
+// let anyone replace a running program. Only copies started from this folder
+// are asked to stop: the installed one is somewhere else.
+for (const [folder, development] of [
+  ['debug', '1'],
+  ['release', ''],
+]) {
+  const file = join(target, folder, 'atelier-helper.exe');
+  if (!existsSync(file) || !isProgram(file)) continue;
+  try {
+    closeSync(openSync(file, 'r+'));
+  } catch {
+    const env = { ...process.env };
+    if (development) env.ATELIER_DEV = development;
+    execFileSync(file, ['--stop'], { env, stdio: 'inherit' });
+  }
+}
+
 // If the PC loses power right after a build, Windows can leave an empty file
 // behind. Cargo only compares dates, so it would keep using it, and Windows
 // would refuse to run it ("not a valid Win32 application", error 193).
