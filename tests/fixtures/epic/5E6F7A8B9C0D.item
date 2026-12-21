@@ -1,0 +1,13 @@
+{
+	"FormatVersion": 0,
+	"bIsIncompleteInstall": false,
+	"LaunchExecutable": "Game.exe",
+	"DisplayName": "Moved Away",
+	"InstallLocation": "%ROOT%\\Moved Away",
+	"InstallSize": 8123456789,
+	"AppName": "MovedAway",
+	"CatalogNamespace": "ns01",
+	"CatalogItemId": "item01",
+	"MainGameAppName": "MovedAway",
+	"AppCategories": ["public", "games"]
+}

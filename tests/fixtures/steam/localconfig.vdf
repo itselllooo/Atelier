@@ -1,0 +1,28 @@
+"UserLocalConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"apps"
+				{
+					"1000010"
+					{
+						"LastPlayed"		"1765100000"
+						"Playtime"		"11160"
+						"cloud"
+						{
+							"last_sync_state"		"synchronized"
+						}
+					}
+					"1000020"
+					{
+						"Playtime"		"45"
+					}
+				}
+			}
+		}
+	}
+}

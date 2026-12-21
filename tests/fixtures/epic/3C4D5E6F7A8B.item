@@ -1,0 +1,13 @@
+{
+	"FormatVersion": 0,
+	"bIsIncompleteInstall": false,
+	"LaunchExecutable": "Engine/Binaries/Win64/UnrealEditor.exe",
+	"DisplayName": "Unreal Engine 5.6",
+	"InstallLocation": "%ROOT%\\UE_5.6",
+	"InstallSize": 8123456789,
+	"AppName": "UE_5.6",
+	"CatalogNamespace": "ns01",
+	"CatalogItemId": "item01",
+	"MainGameAppName": "UE_5.6",
+	"AppCategories": ["public", "engines"]
+}

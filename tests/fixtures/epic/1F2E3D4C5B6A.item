@@ -1,0 +1,13 @@
+{
+	"FormatVersion": 0,
+	"bIsIncompleteInstall": false,
+	"LaunchExecutable": "Binaries/Win64/Kestrel.exe",
+	"DisplayName": "Kitbash Racer",
+	"InstallLocation": "%ROOT%\\Kitbash Racer",
+	"InstallSize": 8123456789,
+	"AppName": "Kestrel",
+	"CatalogNamespace": "ns01",
+	"CatalogItemId": "item01",
+	"MainGameAppName": "Kestrel",
+	"AppCategories": ["public", "games", "applications"]
+}

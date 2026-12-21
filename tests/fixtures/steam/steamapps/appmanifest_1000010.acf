@@ -1,0 +1,15 @@
+"AppState"
+{
+	"appid"		"1000010"
+	"universe"		"1"
+	"name"		"Paper Lanterns"
+	"StateFlags"		"4"
+	"installdir"		"Paper Lanterns"
+	"LastUpdated"		"1764000000"
+	"LastPlayed"		"1765000000"
+	"SizeOnDisk"		"4200000000"
+	"UserConfig"
+	{
+		"language"		"english"
+	}
+}
