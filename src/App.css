@@ -24,6 +24,17 @@
   }
 }
 
+.page-in {
+  animation: page-in var(--motion-page) ease-out;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 .titlebar {
   position: absolute;
   inset: 0 0 auto;

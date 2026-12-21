@@ -9,12 +9,14 @@ use atelier_core::theme::Theme;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, WebviewWindow};
 
-use crate::{details, helper, memory, window};
+use crate::{details, helper, window};
 
 /// Look for new games each time Atelier starts.
 pub const SCAN_ON_START: &str = "scan_on_start";
 /// Close the window when a game starts (otherwise minimize it).
 pub const CLOSE_ON_PLAY: &str = "close_on_play";
+/// Small movements in the interface, and the intro.
+pub const ANIMATIONS: &str = "animations";
 /// Set after the first scan, which always runs.
 pub const SCANNED_ONCE: &str = "scanned_once";
 /// When the last scan finished.
@@ -68,6 +70,7 @@ pub struct Startup {
     close_on_play: bool,
     downloads: bool,
     count_playtime: bool,
+    animations: bool,
 }
 
 #[tauri::command(async)]
@@ -78,15 +81,17 @@ pub fn startup(database: State<'_, Database>) -> Startup {
             store.flag(CLOSE_ON_PLAY, true)?,
             store.flag(DOWNLOADS, true)?,
             store.flag(COUNT_PLAYTIME, true)?,
+            store.flag(ANIMATIONS, true)?,
         ))
     });
     match flags {
-        Ok((scan_on_start, close_on_play, downloads, count_playtime)) => Startup {
+        Ok((scan_on_start, close_on_play, downloads, count_playtime, animations)) => Startup {
             database_error: None,
             scan_on_start,
             close_on_play,
             downloads,
             count_playtime,
+            animations,
         },
         Err(reason) => Startup {
             database_error: Some(reason),
@@ -94,6 +99,7 @@ pub fn startup(database: State<'_, Database>) -> Startup {
             close_on_play: true,
             downloads: true,
             count_playtime: true,
+            animations: true,
         },
     }
 }
@@ -115,6 +121,7 @@ pub enum Flag {
     CloseOnPlay,
     Downloads,
     CountPlaytime,
+    Animations,
 }
 
 #[tauri::command(async)]
@@ -129,6 +136,7 @@ pub fn set_flag(
         Flag::CloseOnPlay => CLOSE_ON_PLAY,
         Flag::Downloads => DOWNLOADS,
         Flag::CountPlaytime => COUNT_PLAYTIME,
+        Flag::Animations => ANIMATIONS,
     };
     database.with(|store| store.set_flag(key, on))?;
     match flag {
@@ -139,10 +147,4 @@ pub fn set_flag(
         _ => {}
     }
     Ok(())
-}
-
-/// Bytes of memory used by the launcher, its WebView2 processes and the helper.
-#[tauri::command(async)]
-pub fn memory_in_use() -> Option<u64> {
-    memory::in_use()
 }

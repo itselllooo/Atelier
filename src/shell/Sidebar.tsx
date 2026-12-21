@@ -1,6 +1,5 @@
 import { Icon, type IconName } from '../icons/Icon';
 import { Logo } from '../icons/Logo';
-import { MemoryReadout } from './MemoryReadout';
 import './Sidebar.css';
 
 export type Page = 'library' | 'overlay' | 'wrapped' | 'settings';
@@ -30,7 +29,6 @@ export function Sidebar({ page, onNavigate }: SidebarProps) {
       {item('wrapped', 'Wrapped', 'sparkles')}
       <div className="sidebar-space" data-tauri-drag-region />
       {item('settings', 'Settings', 'settings')}
-      <MemoryReadout />
     </nav>
   );
 }

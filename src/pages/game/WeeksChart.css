@@ -53,6 +53,18 @@
   background: var(--border-control);
 }
 
+/* One after another, from the oldest week to this one. */
+.week-bar {
+  transform-origin: bottom;
+  animation: week-bar-in var(--motion-slide) ease-out backwards;
+}
+
+@keyframes week-bar-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+
 /* A week without playing: a line, not a small bar. */
 .week-bar:not([style*='height']) {
   height: 1px;

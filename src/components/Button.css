@@ -5,7 +5,13 @@
   justify-content: center;
   gap: var(--space-8);
   white-space: nowrap;
-  transition: opacity var(--motion-hover);
+  transition:
+    opacity var(--motion-hover),
+    transform var(--motion-hover) ease-out;
+}
+
+.button:active:enabled {
+  transform: scale(0.97);
 }
 
 .button-medium {

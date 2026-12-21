@@ -4,9 +4,10 @@ use std::ptr::null_mut;
 
 use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows_sys::Win32::System::Registry::{
-    HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_SZ,
-    RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW,
-    RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
+    HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_CREATED_NEW_KEY,
+    REG_OPTION_VOLATILE, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegCloseKey,
+    RegCreateKeyExW, RegDeleteKeyValueW, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
+    RegSetKeyValueW,
 };
 
 use crate::instance::wide;
@@ -123,6 +124,34 @@ pub fn set_text(root: Root, key: &str, name: &str, value: &str) -> bool {
             size_of_val(value.as_slice()) as u32,
         ) == ERROR_SUCCESS
     }
+}
+
+/// Creates an empty key that Windows keeps in memory and forgets when the user
+/// signs out. False if it was already there.
+pub fn create_until_sign_out(root: Root, key: &str) -> bool {
+    let key = wide(key);
+    let mut handle: HKEY = null_mut();
+    let mut outcome = 0;
+    // SAFETY: the name is null-terminated and outlives the call, and the
+    // handle is only closed when the call gave one.
+    unsafe {
+        let status = RegCreateKeyExW(
+            root.handle(),
+            key.as_ptr(),
+            0,
+            std::ptr::null(),
+            REG_OPTION_VOLATILE,
+            KEY_READ,
+            std::ptr::null(),
+            &mut handle,
+            &mut outcome,
+        );
+        if status != ERROR_SUCCESS {
+            return false;
+        }
+        RegCloseKey(handle);
+    }
+    outcome == REG_CREATED_NEW_KEY
 }
 
 /// Removes one value. True if it's gone, also when it was never there.

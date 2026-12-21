@@ -1,0 +1,43 @@
+/* About a second and a half in all, with only transform and opacity. */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-24);
+  background: var(--bg-canvas);
+  animation: intro-out 300ms ease-in 1200ms forwards;
+}
+
+.intro-mark {
+  animation: intro-mark 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.intro-name {
+  font: var(--type-title-1);
+  letter-spacing: var(--track-display);
+  animation: intro-name 400ms ease-out 300ms backwards;
+}
+
+@keyframes intro-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes intro-name {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes intro-out {
+  to {
+    opacity: 0;
+  }
+}

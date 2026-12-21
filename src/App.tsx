@@ -18,6 +18,8 @@ import { LibraryPage, type LibraryView } from './pages/library/LibraryPage';
 import { OverlayPage } from './pages/OverlayPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { WrappedPage } from './pages/WrappedPage';
+import { introWanted } from './lib/motion';
+import { Intro } from './shell/Intro';
 import { Sidebar, type Page } from './shell/Sidebar';
 import { WindowControls } from './shell/WindowControls';
 import './App.css';
@@ -33,6 +35,8 @@ const libraryTop = (): LibraryView => ({ source: 'all', search: '', scroll: 0, o
 
 export function App() {
   const [page, setPage] = useState<Page>('library');
+  const [intro, setIntro] = useState(introWanted);
+  const endIntro = useCallback(() => setIntro(false), []);
   // The game whose page is open, on top of the library.
   const [openGame, setOpenGame] = useState<number>();
   const [pinned, setPinned] = useState(false);
@@ -190,29 +194,31 @@ export function App() {
               </Banner>
             </div>
           )}
-          {inGame && (
-            <GamePage
-              key={openGame}
-              id={openGame}
-              onBack={closeGame}
-              onPlay={start}
-              onSettings={() => navigate('settings')}
-              onMessage={warn}
-              onPinned={setPinned}
-            />
-          )}
-          {page === 'library' && !inGame && (
-            <LibraryPage
-              view={view.current}
-              onAddGame={() => setAdding(true)}
-              onOpen={openPageOf}
-              onPlay={start}
-              onMessage={warn}
-            />
-          )}
-          {page === 'overlay' && <OverlayPage />}
-          {page === 'wrapped' && <WrappedPage />}
-          {page === 'settings' && <SettingsPage onAddGame={() => setAdding(true)} />}
+          {/* A new key each time, so every page slides in. */}
+          <div key={inGame ? openGame : page} className="page-in">
+            {inGame && (
+              <GamePage
+                id={openGame}
+                onBack={closeGame}
+                onPlay={start}
+                onSettings={() => navigate('settings')}
+                onMessage={warn}
+                onPinned={setPinned}
+              />
+            )}
+            {page === 'library' && !inGame && (
+              <LibraryPage
+                view={view.current}
+                onAddGame={() => setAdding(true)}
+                onOpen={openPageOf}
+                onPlay={start}
+                onMessage={warn}
+              />
+            )}
+            {page === 'overlay' && <OverlayPage />}
+            {page === 'wrapped' && <WrappedPage />}
+            {page === 'settings' && <SettingsPage onAddGame={() => setAdding(true)} />}
+          </div>
         </main>
         {/* After the page, so Tab reaches the content first. */}
         {inGame ? (
@@ -241,6 +247,7 @@ export function App() {
           {message.text}
         </Toast>
       )}
+      {intro && <Intro onDone={endIntro} />}
     </div>
   );
 }

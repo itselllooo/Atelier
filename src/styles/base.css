@@ -65,11 +65,25 @@ button {
   white-space: nowrap;
 }
 
+/* No movement: asked for in Windows, or with "Animations" in Settings. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+:root[data-motion='off'] {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }
