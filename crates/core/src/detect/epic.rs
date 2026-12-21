@@ -22,10 +22,10 @@ pub fn manifests_dir() -> Option<PathBuf> {
     Some(PathBuf::from(data).join(r"Epic\EpicGamesLauncher\Data\Manifests"))
 }
 
-/// The new launcher's list of installs.
-pub fn installs_file() -> Option<PathBuf> {
+/// One of the new launcher's own files. Never the ones in its `auth` folder.
+fn launcher_file(name: &str) -> Option<PathBuf> {
     let data = std::env::var_os("LOCALAPPDATA").filter(|dir| !dir.is_empty())?;
-    Some(PathBuf::from(data).join(r"com.epicgames.eglv2\installations.jsonl"))
+    Some(PathBuf::from(data).join("com.epicgames.eglv2").join(name))
 }
 
 /// A game the new launcher registered with Windows' list of installed apps.
@@ -78,6 +78,49 @@ struct Install {
     item_id: String,
     artifact_id: String,
     launch_executable: String,
+}
+
+/// When each game was last started, by app name, from the new launcher's
+/// `last-played.json`: `{ "<account>": { "<namespace>:<item>:<app>": "<time>" } }`.
+/// With several accounts, the latest counts.
+fn read_last_played(file: &Path) -> HashMap<String, i64> {
+    type Times = HashMap<String, HashMap<String, String>>;
+    let accounts: Times = read_text(file)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    let mut latest = HashMap::new();
+    for (id, time) in accounts.into_values().flatten() {
+        if let (Some(app), Some(time)) = (id.rsplit(':').next(), unix_time(&time)) {
+            let known = latest.entry(app.to_owned()).or_insert(time);
+            *known = time.max(*known);
+        }
+    }
+    latest
+}
+
+/// Seconds since 1970 for a time like `2026-12-17T16:13:07.82+00:00`. Epic
+/// always writes UTC.
+fn unix_time(text: &str) -> Option<i64> {
+    let (date, time) = text.split_once('T')?;
+    let mut date = date.splitn(3, '-').map(|part| part.parse::<i64>().ok());
+    let (year, month, day) = (date.next()??, date.next()??, date.next()??);
+    let mut time = time
+        .get(..8)?
+        .split(':')
+        .map(|part| part.parse::<i64>().ok());
+    let (hour, minute, second) = (time.next()??, time.next()??, time.next()??);
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    // Days since 1970-01-01 (Howard Hinnant's algorithm).
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let year_of_era = year.rem_euclid(400);
+    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146_097 + day_of_era - 719_468;
+    Some(days * 86_400 + hour * 3600 + minute * 60 + second)
 }
 
 fn read_installs(file: &Path, problems: &mut Vec<String>) -> Vec<Install> {
@@ -181,6 +224,7 @@ fn game(ids: [&str; 3], title: &str, folder: PathBuf, size_bytes: Option<u64>) -
 pub struct Places {
     pub manifests: Option<PathBuf>,
     pub installs: Option<PathBuf>,
+    pub last_played: Option<PathBuf>,
     pub registered: Vec<Registered>,
     pub launcher_installed: bool,
 }
@@ -190,7 +234,8 @@ impl Places {
     pub fn on_this_pc() -> Self {
         Self {
             manifests: manifests_dir(),
-            installs: installs_file(),
+            installs: launcher_file("installations.jsonl"),
+            last_played: launcher_file("last-played.json"),
             registered: read_registered(),
             launcher_installed: launcher_installed(),
         }
@@ -261,6 +306,13 @@ pub fn scan(places: &Places) -> Scan {
                 install.artifact_id.as_str(),
             ];
             add(game(ids, &name, folder, None));
+        }
+    }
+
+    if let Some(file) = &places.last_played {
+        let times = read_last_played(file);
+        for game in &mut games {
+            game.last_played = times.get(&game.source_id).copied();
         }
     }
 
@@ -438,6 +490,7 @@ mod tests {
             // The new launcher doesn't create this folder.
             manifests: Some(temp.0.join("No manifests here")),
             installs: Some(installs),
+            last_played: Some(fixtures::dir("epic-new").join("last-played.json")),
             registered: serde_json::from_str(&fixture("registered.json")).unwrap(),
             launcher_installed: true,
         }
@@ -460,9 +513,20 @@ mod tests {
             games[0].launch.target,
             "com.epicgames.launcher://apps/kit%3Aitem01%3AKestrel?action=launch&silent=true"
         );
+        assert_eq!(games[0].last_played, Some(1_797_523_987));
+        assert_eq!(games[1].last_played, None);
         let problems = scan.problems.join("\n");
         assert!(problems.contains("Moved Away"), "{problems}");
         assert!(problems.contains("line 8"), "{problems}");
+    }
+
+    #[test]
+    fn reads_epics_times() {
+        assert_eq!(unix_time("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(unix_time("2000-02-29T12:00:01.5+00:00"), Some(951_825_601));
+        assert_eq!(unix_time("yesterday"), None);
+        assert_eq!(unix_time("2026-13-01T00:00:00Z"), None);
+        assert_eq!(unix_time("2026-12-01Tü"), None);
     }
 
     #[test]
