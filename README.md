@@ -11,6 +11,8 @@ store trying to sell you something, and nothing to set up.
 - One library with search, favorites, filters and recently played games
 - A page for each game with artwork, trailers, photos and reviews
 - Your hours, how much you played in the last 12 weeks, and your own screenshots
+- An Analytics page with all your numbers: totals, weeks, days and most played games
+- A short setup the first time you open it
 
 Microsoft Store and Xbox games, "Will it run on your PC?", the overlay and the
 yearly Wrapped come later.
