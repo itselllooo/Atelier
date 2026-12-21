@@ -33,7 +33,13 @@ const themes = [
   { value: 'system', label: 'Same as Windows' },
 ] as const satisfies readonly { value: Theme; label: string }[];
 
-export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
+interface SettingsPageProps {
+  onAddGame: () => void;
+  onShowMemory: (on: boolean) => void;
+  onSetup: () => void;
+}
+
+export function SettingsPage({ onAddGame, onShowMemory, onSetup }: SettingsPageProps) {
   const [theme, setTheme] = useState(currentTheme);
   const [flags, setFlags] = useState<Record<Flag, boolean>>();
   const [overview, setOverview] = useState<SettingsOverview>();
@@ -47,7 +53,7 @@ export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
 
   useEffect(() => {
     loadStartup().then(
-      ({ databaseError: _, ...saved }) => setFlags(saved),
+      ({ databaseError: _, ...saved }) => setFlags({ ...saved, setupDone: true }),
       () =>
         setFlags({
           scanOnStart: true,
@@ -55,6 +61,8 @@ export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
           downloads: true,
           countPlaytime: true,
           animations: true,
+          showMemory: true,
+          setupDone: true,
         }),
     );
   }, []);
@@ -82,6 +90,7 @@ export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
         onChange={(on) => {
           setFlags({ ...flags, [flag]: on });
           if (flag === 'animations') applyAnimations(on);
+          if (flag === 'showMemory') onShowMemory(on);
           saved(saveFlag(flag, on));
         }}
       />
@@ -183,6 +192,18 @@ export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
                 trailing={toggle('animations', 'Animations')}
               />
             )}
+            {flags && (
+              <ListRow
+                title="Memory in the sidebar"
+                description="How much Atelier itself is using right now"
+                trailing={toggle('showMemory', 'Memory in the sidebar')}
+              />
+            )}
+            <ListRow
+              title="Setup"
+              description="Go through the welcome pages again"
+              trailing={<Button onClick={onSetup}>Open</Button>}
+            />
           </Section>
         </div>
         <div className="settings-column">

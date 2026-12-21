@@ -149,7 +149,7 @@ export function Gallery() {
 
       <Section title="Sidebar items and window controls">
         <RailItem label="Library" icon="library" current onClick={nothing} />
-        <RailItem label="Overlay" icon="gauge" current={false} onClick={nothing} />
+        <RailItem label="Analytics" icon="chart" current={false} onClick={nothing} />
         <WindowControls />
         <div className="gallery-art">
           <WindowControls surface="art" />
@@ -302,7 +302,7 @@ export function Gallery() {
           [0, 0, 1, 0, 0, 14, 0, 0, 0, 2, 0, 0],
         ].map((hours, index) => (
           <div key={index} className="gallery-weeks">
-            <WeeksChart weeks={hours.map((h) => h * 3600)} edges={weekEdges()} />
+            <WeeksChart weeks={hours.map((h) => h * 3600)} starts={weekEdges().slice(0, -1)} />
           </div>
         ))}
       </Section>

@@ -1,15 +1,17 @@
 import { Icon, type IconName } from '../icons/Icon';
 import { Logo } from '../icons/Logo';
+import { MemoryReadout } from './MemoryReadout';
 import './Sidebar.css';
 
-export type Page = 'library' | 'overlay' | 'wrapped' | 'settings';
+export type Page = 'library' | 'analytics' | 'settings';
 
 interface SidebarProps {
   page: Page;
   onNavigate: (page: Page) => void;
+  showMemory: boolean;
 }
 
-export function Sidebar({ page, onNavigate }: SidebarProps) {
+export function Sidebar({ page, onNavigate, showMemory }: SidebarProps) {
   const item = (target: Page, label: string, icon: IconName) => (
     <RailItem
       label={label}
@@ -25,10 +27,10 @@ export function Sidebar({ page, onNavigate }: SidebarProps) {
         Atelier
       </div>
       {item('library', 'Library', 'library')}
-      {item('overlay', 'Overlay', 'gauge')}
-      {item('wrapped', 'Wrapped', 'sparkles')}
+      {item('analytics', 'Analytics', 'chart')}
       <div className="sidebar-space" data-tauri-drag-region />
       {item('settings', 'Settings', 'settings')}
+      {showMemory && <MemoryReadout />}
     </nav>
   );
 }

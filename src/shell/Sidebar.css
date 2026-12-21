@@ -51,6 +51,17 @@
   font: var(--type-caption-strong);
 }
 
+.memory {
+  margin-top: var(--space-8);
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.memory-amount {
+  color: var(--text-secondary);
+  font: var(--type-caption-strong);
+}
+
 .rail-item .icon {
   transition: transform var(--motion-hover) ease-out;
 }

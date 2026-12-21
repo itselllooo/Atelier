@@ -310,7 +310,9 @@ export function GamePage({ id, onBack, onPlay, onSettings, onMessage, onPinned }
 
           {(about.length > 0 || details?.description || hasWeeks) && (
             <aside className="game-side">
-              {history && hasWeeks && <WeeksChart weeks={history.weeks} edges={history.edges} />}
+              {history && hasWeeks && (
+                <WeeksChart weeks={history.weeks} starts={history.edges.slice(0, -1)} />
+              )}
               {(about.length > 0 || details?.description) && (
                 <section className="about" aria-labelledby="about-heading">
                   <h2 id="about-heading" className="about-heading">

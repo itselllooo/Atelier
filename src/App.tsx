@@ -13,12 +13,12 @@ import {
   type GameRow,
   type LaunchStatus,
 } from './lib/backend';
+import { AnalyticsPage } from './pages/AnalyticsPage';
 import { GamePage } from './pages/game/GamePage';
 import { LibraryPage, type LibraryView } from './pages/library/LibraryPage';
-import { OverlayPage } from './pages/OverlayPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { WrappedPage } from './pages/WrappedPage';
-import { introWanted } from './lib/motion';
+import { introWanted, setupWanted } from './lib/motion';
+import { Setup } from './setup/Setup';
 import { Intro } from './shell/Intro';
 import { Sidebar, type Page } from './shell/Sidebar';
 import { WindowControls } from './shell/WindowControls';
@@ -36,6 +36,8 @@ const libraryTop = (): LibraryView => ({ source: 'all', search: '', scroll: 0, o
 export function App() {
   const [page, setPage] = useState<Page>('library');
   const [intro, setIntro] = useState(introWanted);
+  const [setup, setSetup] = useState(setupWanted);
+  const [showMemory, setShowMemory] = useState(false);
   const endIntro = useCallback(() => setIntro(false), []);
   // The game whose page is open, on top of the library.
   const [openGame, setOpenGame] = useState<number>();
@@ -50,7 +52,10 @@ export function App() {
 
   useEffect(() => {
     loadStartup().then(
-      (startup) => setDatabaseError(startup.databaseError),
+      (startup) => {
+        setDatabaseError(startup.databaseError);
+        setShowMemory(startup.showMemory);
+      },
       (reason: unknown) => setDatabaseError(String(reason)),
     );
   }, []);
@@ -64,7 +69,8 @@ export function App() {
   };
 
   const openPageOf = (id: number) => {
-    view.current.scroll = main.current?.scrollTop ?? 0;
+    if (page === 'library') view.current.scroll = main.current?.scrollTop ?? 0;
+    setPage('library');
     setOpenGame(id);
     main.current?.scrollTo(0, 0);
     // The card that had the focus is gone. Screen readers now say the title.
@@ -178,76 +184,92 @@ export function App() {
   };
 
   return (
-    <div className="app">
-      <Sidebar page={page} onNavigate={navigate} />
-      <div className="app-main">
-        <main
-          ref={main}
-          tabIndex={-1}
-          className={inGame ? 'page page-game' : 'page'}
-          aria-labelledby="page-title"
-        >
-          {databaseError && (
-            <div className="page-banner">
-              <Banner kind="warning">
-                Atelier can’t open its database, so changes won’t be saved. Reason: {databaseError}
-              </Banner>
+    <>
+      {/* Nothing behind the setup pages can be reached. */}
+      <div className="app" inert={setup}>
+        <Sidebar page={page} onNavigate={navigate} showMemory={showMemory} />
+        <div className="app-main">
+          <main
+            ref={main}
+            tabIndex={-1}
+            className={inGame ? 'page page-game' : 'page'}
+            aria-labelledby="page-title"
+          >
+            {databaseError && (
+              <div className="page-banner">
+                <Banner kind="warning">
+                  Atelier can’t open its database, so changes won’t be saved. Reason: {databaseError}
+                </Banner>
+              </div>
+            )}
+            {/* A new key each time, so every page slides in. */}
+            <div key={inGame ? openGame : page} className="page-in">
+              {inGame && (
+                <GamePage
+                  id={openGame}
+                  onBack={closeGame}
+                  onPlay={start}
+                  onSettings={() => navigate('settings')}
+                  onMessage={warn}
+                  onPinned={setPinned}
+                />
+              )}
+              {page === 'library' && !inGame && (
+                <LibraryPage
+                  view={view.current}
+                  onAddGame={() => setAdding(true)}
+                  onOpen={openPageOf}
+                  onPlay={start}
+                  onMessage={warn}
+                />
+              )}
+              {page === 'analytics' && <AnalyticsPage onOpen={openPageOf} />}
+              {page === 'settings' && (
+                <SettingsPage
+                  onAddGame={() => setAdding(true)}
+                  onShowMemory={setShowMemory}
+                  onSetup={() => setSetup(true)}
+                />
+              )}
+            </div>
+          </main>
+          {/* After the page, so Tab reaches the content first. */}
+          {inGame ? (
+            // The page's own top moves the window here.
+            <div className={pinned ? 'titlebar titlebar-game titlebar-pinned' : 'titlebar titlebar-game'}>
+              <WindowControls surface={pinned ? 'app' : 'art'} />
+            </div>
+          ) : (
+            <div className="titlebar">
+              <div className="titlebar-drag" data-tauri-drag-region />
+              <WindowControls />
             </div>
           )}
-          {/* A new key each time, so every page slides in. */}
-          <div key={inGame ? openGame : page} className="page-in">
-            {inGame && (
-              <GamePage
-                id={openGame}
-                onBack={closeGame}
-                onPlay={start}
-                onSettings={() => navigate('settings')}
-                onMessage={warn}
-                onPinned={setPinned}
-              />
-            )}
-            {page === 'library' && !inGame && (
-              <LibraryPage
-                view={view.current}
-                onAddGame={() => setAdding(true)}
-                onOpen={openPageOf}
-                onPlay={start}
-                onMessage={warn}
-              />
-            )}
-            {page === 'overlay' && <OverlayPage />}
-            {page === 'wrapped' && <WrappedPage />}
-            {page === 'settings' && <SettingsPage onAddGame={() => setAdding(true)} />}
-          </div>
-        </main>
-        {/* After the page, so Tab reaches the content first. */}
-        {inGame ? (
-          // The page's own top moves the window here.
-          <div className={pinned ? 'titlebar titlebar-game titlebar-pinned' : 'titlebar titlebar-game'}>
-            <WindowControls surface={pinned ? 'app' : 'art'} />
-          </div>
-        ) : (
-          <div className="titlebar">
-            <div className="titlebar-drag" data-tauri-drag-region />
-            <WindowControls />
-          </div>
+        </div>
+        {adding && <AddGameDialog onClose={() => setAdding(false)} onAdded={added} />}
+        {message && (
+          <Toast
+            icon={message.icon}
+            tone={message.tone}
+            actions={message.actions?.map((action) => (
+              <Button key={action.label} kind="ghost" onClick={action.run}>
+                {action.label}
+              </Button>
+            ))}
+          >
+            {message.text}
+          </Toast>
         )}
       </div>
-      {adding && <AddGameDialog onClose={() => setAdding(false)} onAdded={added} />}
-      {message && (
-        <Toast
-          icon={message.icon}
-          tone={message.tone}
-          actions={message.actions?.map((action) => (
-            <Button key={action.label} kind="ghost" onClick={action.run}>
-              {action.label}
-            </Button>
-          ))}
-        >
-          {message.text}
-        </Toast>
+      {setup && (
+        <Setup
+          onDone={() => {
+            setSetup(false);
+            navigate('library');
+          }}
+        />
       )}
       {intro && <Intro onDone={endIntro} />}
-    </div>
+    </>
   );
 }

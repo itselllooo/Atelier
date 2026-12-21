@@ -15,9 +15,17 @@ export interface Startup {
   downloads: boolean;
   countPlaytime: boolean;
   animations: boolean;
+  showMemory: boolean;
 }
 
-export type Flag = 'scanOnStart' | 'closeOnPlay' | 'downloads' | 'countPlaytime' | 'animations';
+export type Flag =
+  | 'scanOnStart'
+  | 'closeOnPlay'
+  | 'downloads'
+  | 'countPlaytime'
+  | 'animations'
+  | 'showMemory'
+  | 'setupDone';
 
 export interface GameRow {
   id: number;
@@ -72,6 +80,27 @@ export interface PlayHistory {
   /** Seconds played between each pair of moments asked for. */
   weeks: number[];
   last: { endedAt: number; seconds: number } | null;
+}
+
+export interface TopGame extends GameRow {
+  /** Uninstalled games keep their hours, but have no page. */
+  installed: boolean;
+}
+
+export interface Analytics {
+  totalMinutes: number;
+  gamesPlayed: number;
+  /** Seconds played per day asked for. */
+  days: number[];
+  longest: { title: string; seconds: number; endedAt: number } | null;
+  achievementsDone: number;
+  achievementsTotal: number;
+  achievementGames: number;
+  top: TopGame[];
+  sources: { source: Source; minutes: number }[];
+  installed: number;
+  favorites: number;
+  sizeBytes: number;
 }
 
 export interface Screenshot {
@@ -165,6 +194,10 @@ export interface LaunchStatus {
 export const loadStartup = () => invoke<Startup>('startup');
 export const saveTheme = (theme: Theme) => invoke<void>('set_theme', { theme });
 export const saveFlag = (flag: Flag, on: boolean) => invoke<void>('set_flag', { flag, on });
+
+/** Bytes used by Atelier's window, its WebView2 processes and the helper. */
+export const memoryInUse = () => invoke<number | null>('memory_in_use');
+export const analytics = (edges: number[]) => invoke<Analytics>('analytics', { edges });
 
 export const libraryOverview = () => invoke<Overview>('library_overview');
 export const libraryCount = (query: Query) => invoke<number>('library_count', { query });
