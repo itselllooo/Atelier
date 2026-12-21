@@ -64,6 +64,38 @@
   color: var(--text-secondary);
 }
 
+.add-game-found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.add-game-found-title {
+  font: var(--type-title-3);
+  letter-spacing: var(--track-title-3);
+}
+
+/* Three rows, then it scrolls. */
+.add-game-found-list {
+  max-height: 200px;
+  overflow-y: auto;
+  border-radius: var(--radius-card);
+}
+
+.add-game-found-list .list-group {
+  background: var(--bg-raised);
+}
+
+.add-game-found-list .list-row-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.add-game-found-list .button {
+  background: var(--bg-hover);
+}
+
 .add-game-note {
   color: var(--text-secondary);
   font: var(--type-caption);
@@ -138,7 +170,7 @@
 
 .add-game-choices {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--space-8);
   min-width: 0;
   margin: 0;

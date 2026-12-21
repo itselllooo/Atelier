@@ -1,4 +1,8 @@
 /* Two columns of grouped rows on wide windows, as designed. */
+.settings-error {
+  margin-top: var(--space-24);
+}
+
 .settings {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -13,8 +17,33 @@
   }
 }
 
-.settings-wide {
-  grid-column: 1 / -1;
+.settings-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-32);
+  min-width: 0;
+}
+
+.settings-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* The same height with and without a button. */
+  height: var(--space-24);
+}
+
+.settings-key {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16) var(--space-20);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.settings-key-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-8);
 }
 
 .settings-section {

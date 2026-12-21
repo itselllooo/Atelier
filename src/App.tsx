@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddGameDialog } from './add-game/AddGameDialog';
 import { Banner } from './components/Banner';
 import { Button } from './components/Button';
@@ -13,7 +13,8 @@ import {
   type GameRow,
   type LaunchStatus,
 } from './lib/backend';
-import { LibraryPage } from './pages/library/LibraryPage';
+import { GamePage } from './pages/game/GamePage';
+import { LibraryPage, type LibraryView } from './pages/library/LibraryPage';
 import { OverlayPage } from './pages/OverlayPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { WrappedPage } from './pages/WrappedPage';
@@ -28,8 +29,15 @@ interface Message {
   actions?: { label: string; run: () => void }[];
 }
 
+const libraryTop = (): LibraryView => ({ source: 'all', search: '', scroll: 0, opened: null });
+
 export function App() {
   const [page, setPage] = useState<Page>('library');
+  // The game whose page is open, on top of the library.
+  const [openGame, setOpenGame] = useState<number>();
+  const [pinned, setPinned] = useState(false);
+  // Where the user was in the library, for coming back from a game.
+  const view = useRef<LibraryView>(libraryTop());
   const [databaseError, setDatabaseError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<Message>();
@@ -44,11 +52,51 @@ export function App() {
   }, []);
 
   const navigate = (target: Page) => {
+    // Library in the sidebar starts at the top; the back button doesn't.
+    if (target === 'library') view.current = libraryTop();
+    setOpenGame(undefined);
     setPage(target);
     main.current?.scrollTo(0, 0);
   };
 
+  const openPageOf = (id: number) => {
+    view.current.scroll = main.current?.scrollTop ?? 0;
+    setOpenGame(id);
+    main.current?.scrollTo(0, 0);
+    // The card that had the focus is gone. Screen readers now say the title.
+    main.current?.focus();
+  };
+  const closeGame = useCallback(() => setOpenGame(undefined), []);
+  const inGame = page === 'library' && openGame !== undefined;
+  const warn = (text: string) =>
+    setMessage({
+      icon: 'triangle-alert',
+      tone: 'warning',
+      text,
+      actions: [{ label: 'OK', run: () => setMessage(undefined) }],
+    });
+
+  // Alt + Left, like in a browser.
+  useEffect(() => {
+    if (!inGame) return;
+    const back = (event: KeyboardEvent) => {
+      if (event.altKey && event.key === 'ArrowLeft') {
+        event.preventDefault();
+        closeGame();
+      }
+    };
+    window.addEventListener('keydown', back);
+    return () => window.removeEventListener('keydown', back);
+  }, [inGame, closeGame]);
+
   const dismiss = () => setMessage(undefined);
+
+  // Good news goes away by itself. Problems wait for the user.
+  useEffect(() => {
+    if (message?.tone !== 'good') return;
+    const timer = window.setTimeout(() => setMessage(undefined), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
 
   const start = (game: GameRow) => {
     starting.current = game;
@@ -104,6 +152,7 @@ export function App() {
       playtimeMinutes: null,
       cover: null,
       wide: null,
+      favorite: false,
     };
     setMessage({
       icon: 'circle-check',
@@ -128,7 +177,12 @@ export function App() {
     <div className="app">
       <Sidebar page={page} onNavigate={navigate} />
       <div className="app-main">
-        <main ref={main} className="page" aria-labelledby="page-title">
+        <main
+          ref={main}
+          tabIndex={-1}
+          className={inGame ? 'page page-game' : 'page'}
+          aria-labelledby="page-title"
+        >
           {databaseError && (
             <div className="page-banner">
               <Banner kind="warning">
@@ -136,24 +190,42 @@ export function App() {
               </Banner>
             </div>
           )}
-          {page === 'library' && (
-            <LibraryPage
-              onAddGame={() => setAdding(true)}
+          {inGame && (
+            <GamePage
+              key={openGame}
+              id={openGame}
+              onBack={closeGame}
               onPlay={start}
-              onMessage={(text) =>
-                setMessage({ icon: 'triangle-alert', tone: 'warning', text, actions: [{ label: 'OK', run: dismiss }] })
-              }
+              onSettings={() => navigate('settings')}
+              onMessage={warn}
+              onPinned={setPinned}
+            />
+          )}
+          {page === 'library' && !inGame && (
+            <LibraryPage
+              view={view.current}
+              onAddGame={() => setAdding(true)}
+              onOpen={openPageOf}
+              onPlay={start}
+              onMessage={warn}
             />
           )}
           {page === 'overlay' && <OverlayPage />}
           {page === 'wrapped' && <WrappedPage />}
-          {page === 'settings' && <SettingsPage />}
+          {page === 'settings' && <SettingsPage onAddGame={() => setAdding(true)} />}
         </main>
         {/* After the page, so Tab reaches the content first. */}
-        <div className="titlebar">
-          <div className="titlebar-drag" data-tauri-drag-region />
-          <WindowControls />
-        </div>
+        {inGame ? (
+          // The page's own top moves the window here.
+          <div className={pinned ? 'titlebar titlebar-game titlebar-pinned' : 'titlebar titlebar-game'}>
+            <WindowControls surface={pinned ? 'app' : 'art'} />
+          </div>
+        ) : (
+          <div className="titlebar">
+            <div className="titlebar-drag" data-tauri-drag-region />
+            <WindowControls />
+          </div>
+        )}
       </div>
       {adding && <AddGameDialog onClose={() => setAdding(false)} onAdded={added} />}
       {message && (

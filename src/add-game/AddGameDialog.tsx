@@ -4,20 +4,20 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { isTauri } from '@tauri-apps/api/core';
 import { useEffect, useId, useState } from 'react';
 import { Button } from '../components/Button';
-import { CoverFallback } from '../components/CoverFallback';
 import { Dialog } from '../components/Dialog';
 import { Field } from '../components/Field';
 import { IconButton } from '../components/IconButton';
-import { StoreBadge } from '../components/StoreBadge';
-import { Icon, type IconName } from '../icons/Icon';
+import { ListGroup, ListRow } from '../components/ListRow';
+import { Icon } from '../icons/Icon';
 import {
   addGame,
+  foundOnPc,
   inspectGameFile,
   pickFile,
-  previewUrl,
   type FileProblem,
   type GameFile,
 } from '../lib/backend';
+import { CoverChoices, CoverPreview, type Cover } from './CoverChoices';
 import './AddGameDialog.css';
 
 interface AddGameDialogProps {
@@ -76,9 +76,16 @@ function ChooseFile({
 }) {
   const [problem, setProblem] = useState<FileProblem>();
   const [over, setOver] = useState(false);
+  const [found, setFound] = useState<{ name: string; file: string }[]>([]);
 
-  const inspect = (path: string) => {
-    inspectGameFile(path).then(onChosen, (reason: FileProblem | string) =>
+  useEffect(() => {
+    foundOnPc().then(setFound, () => undefined);
+  }, []);
+
+  // A folder’s name is often better than its program’s.
+  const inspect = (path: string, name?: string) => {
+    const chosen = (file: GameFile) => onChosen(name ? { ...file, name } : file);
+    inspectGameFile(path).then(chosen, (reason: FileProblem | string) =>
       setProblem(
         typeof reason === 'string' ? { title: 'This file can’t be added', detail: reason } : reason,
       ),
@@ -144,6 +151,27 @@ function ChooseFile({
           </>
         )}
       </div>
+      {found.length > 0 && (
+        <section className="add-game-found" aria-label="Found on this PC">
+          <h3 className="add-game-found-title">Found on this PC</h3>
+          <div className="add-game-found-list">
+            <ListGroup>
+              {found.map(({ name, file }) => (
+                <ListRow
+                  key={file}
+                  title={name}
+                  description={file}
+                  trailing={
+                    <Button aria-label={`Add ${name}`} onClick={() => inspect(file, name)}>
+                      Add
+                    </Button>
+                  }
+                />
+              ))}
+            </ListGroup>
+          </div>
+        </section>
+      )}
       <p className="add-game-note">Atelier only reads the file’s name. It never changes your games.</p>
     </div>
   );
@@ -164,20 +192,11 @@ function Details({
 }) {
   const [name, setName] = useState(file.name);
   const [args, setArgs] = useState(file.args ?? '');
-  const [picture, setPicture] = useState<string>();
-  const [pictureVersion, setPictureVersion] = useState(0);
+  const [cover, setCover] = useState<Cover>({ choice: 'auto', picture: null, version: 0 });
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const isProgram = !file.target.includes('://');
   const title = name.trim();
-
-  const choosePicture = () => {
-    pickFile('picture').then((path) => {
-      if (!path) return;
-      setPicture(path);
-      setPictureVersion((n) => n + 1);
-    }, () => undefined);
-  };
 
   const add = () => {
     if (!title) {
@@ -190,7 +209,8 @@ function Details({
       target: file.target,
       args: isProgram && args.trim() ? args.trim() : null,
       workingDir: file.workingDir,
-      cover: picture ?? null,
+      cover: cover.choice,
+      picture: cover.choice === 'picture' ? cover.picture : null,
     }).then(
       (id) => onAdded(id, title),
       (reason: unknown) => {
@@ -210,20 +230,12 @@ function Details({
     >
       <Heading id={headingId} title="Name and cover" step={2} onClose={onClose} />
       <div className="add-game-columns">
-        <div className="add-game-preview" aria-hidden="true">
-          <div className="add-game-cover">
-            {picture ? (
-              <img src={previewUrl(200, pictureVersion)} alt="" />
-            ) : (
-              <CoverFallback title={title || 'Untitled'} />
-            )}
-            <span className="add-game-badge">
-              <StoreBadge store="custom" variant="logo" />
-            </span>
-          </div>
-          <p className="add-game-preview-title">{title || 'Untitled'}</p>
-          <p className="add-game-preview-note">Live preview</p>
-        </div>
+<CoverPreview
+          title={title}
+          store="custom"
+          cover={cover}
+          note={cover.choice === 'auto' ? 'Looks for a cover after adding' : 'Live preview'}
+        />
         <div className="add-game-fields">
           <Field
             label="Name"
@@ -239,21 +251,7 @@ function Details({
             <Field label="File" value={file.file} readOnly />
             <Button onClick={onBack}>Change</Button>
           </div>
-          <fieldset className="add-game-choices">
-            <legend className="field-label">Cover art</legend>
-            <Choice
-              icon="check"
-              label="Title on plain cover"
-              selected={!picture}
-              onClick={() => setPicture(undefined)}
-            />
-            <Choice
-              icon="image"
-              label={picture ? 'Your picture' : 'Choose a picture'}
-              selected={Boolean(picture)}
-              onClick={choosePicture}
-            />
-          </fieldset>
+<CoverChoices value={cover} onChange={setCover} />
           {isProgram && (
             <Field
               label="Start options"
@@ -275,24 +273,5 @@ function Details({
         </Button>
       </div>
     </form>
-  );
-}
-
-function Choice({
-  icon,
-  label,
-  selected,
-  onClick,
-}: {
-  icon: IconName;
-  label: string;
-  selected: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button type="button" className="choice" aria-pressed={selected} onClick={onClick}>
-      <Icon name={selected ? 'check' : icon} size={16} />
-      {label}
-    </button>
   );
 }

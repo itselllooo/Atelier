@@ -1,0 +1,136 @@
+/* One large picture and a 2 x 2 block, all 16:9. */
+.media-grid {
+  display: grid;
+  grid-template-columns: 640fr 308fr 308fr;
+  grid-template-rows: repeat(2, 1fr);
+  gap: var(--space-16);
+}
+
+.media-grid > :first-child {
+  grid-row: 1 / 3;
+  aspect-ratio: 16 / 9;
+}
+
+.media-grid-single {
+  grid-template-columns: minmax(0, 640px);
+  grid-template-rows: auto;
+}
+
+.media-grid-single > :first-child {
+  grid-row: auto;
+}
+
+.media-placeholder,
+.media-photo,
+.media-trailer,
+.media-video {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+}
+
+.media-photo img,
+.media-trailer img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.media-photo::after,
+.media-trailer::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--text-primary);
+  border-radius: inherit;
+  opacity: 0;
+  content: '';
+  transition: opacity var(--motion-hover);
+}
+
+.media-photo:hover::after,
+.media-trailer:hover::after {
+  opacity: 1;
+}
+
+.media-video {
+  height: 100%;
+  background: #000;
+  object-fit: contain;
+}
+
+.media-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background: var(--fixed-on-plate);
+  color: var(--fixed-plate);
+  transform: translate(-50%, -50%);
+}
+
+.media-caption {
+  position: absolute;
+  bottom: var(--space-12);
+  left: var(--space-12);
+  max-width: calc(100% - 2 * var(--space-12));
+  padding: var(--space-4) var(--space-8);
+  overflow: hidden;
+  border-radius: var(--radius-cover);
+  background: var(--fixed-plate);
+  color: var(--fixed-on-plate);
+  font: var(--type-caption-strong);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.media-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.media-dialog-title {
+  flex: 1;
+  overflow: hidden;
+  font: var(--type-title-2);
+  letter-spacing: var(--track-title-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-dialog-view {
+  display: grid;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - 220px);
+  place-items: center;
+}
+
+.media-dialog-view > * {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.media-dialog-problem {
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
