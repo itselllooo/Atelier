@@ -1,15 +1,19 @@
 # Atelier
 
-A game launcher for Windows that puts every installed game in one library:
-Steam, Epic Games, GOG, Microsoft Store/Xbox, and any `.exe` you add yourself.
+All your games in one simple place.
 
-It's made to stay out of the way. Using little memory matters more than anything
-else, because it runs next to your games.
+Atelier finds what you have installed from Steam, Epic Games and GOG, and you can
+add any other game yourself. Open it, pick a game, play. No accounts, no ads, no
+store trying to sell you something, and nothing to set up.
 
-**Status: early development.** Atelier finds installed Steam, Epic Games and
-GOG games, and you can add any `.exe` or shortcut yourself. Each game has a page
-with artwork, trailers, photos and reviews. Playtime counting, screenshots,
-Microsoft Store games, "Will it run?", the overlay and Wrapped come later.
+**Status: early development.** What works today:
+
+- One library with search, favorites, filters and recently played games
+- A page for each game with artwork, trailers, photos and reviews
+- Your hours, how much you played in the last 12 weeks, and your own screenshots
+
+Microsoft Store and Xbox games, "Will it run on your PC?", the overlay and the
+yearly Wrapped come later.
 
 ## Run it
 
@@ -49,11 +53,20 @@ Atelier is two programs:
 
 - **The launcher window** (`src/` and `src-tauri/`): Tauri 2, React and
   TypeScript. It uses the WebView2 that comes with Windows.
-- **The background helper** (`crates/helper/`): Rust only, no window. It sleeps
-  until Windows wakes it, so it uses no CPU while idle.
+- **The background helper** (`crates/helper/`): Rust only, no window. It counts
+  playtime, and sleeps until Windows says that a game came to the front. It keeps
+  running after the window closes, until you sign out of Windows. "Count playtime"
+  in Settings turns it off.
 
 Both share `crates/core/`, which holds the SQLite database. Your data stays on
 your PC, in `%LOCALAPPDATA%\app.atelier.launcher`.
+
+Steam and Epic count hours too. Atelier shows their number and only adds the time
+they didn't see, so nothing is counted twice.
+
+To test playtime without a real game, build the stand-in with
+`cargo build -p atelier-helper --example stand-in-game` and add it like any other
+game.
 
 ## What it downloads
 
