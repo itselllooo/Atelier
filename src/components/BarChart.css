@@ -1,22 +1,22 @@
-.weeks {
+.bar-chart {
   padding: var(--space-20);
   border-radius: var(--radius-card);
   background: var(--bg-surface);
 }
 
-.weeks-header {
+.bar-chart-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-12);
 }
 
-.weeks-heading {
+.bar-chart-title {
   font: var(--type-title-3);
   letter-spacing: var(--track-title-3);
 }
 
-.weeks-total {
+.bar-chart-note {
   color: var(--text-secondary);
   font: var(--type-label);
   letter-spacing: var(--track-label);
@@ -25,9 +25,8 @@
 
 /* Room above the bars for their numbers. Half a gap sticks out on each side, so
    the outer bars line up with the heading. */
-.weeks-bars {
+.bar-chart-bars {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
   height: 116px;
   margin: var(--space-12) calc(-1 * var(--space-4)) 0;
   padding: 28px 0 0;
@@ -36,7 +35,7 @@
 }
 
 /* The whole column can be pointed at, not only its bar. */
-.week {
+.bar {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -45,7 +44,7 @@
   min-height: 0;
 }
 
-.week-bar {
+.bar-fill {
   flex: none;
   width: calc(100% - var(--space-8));
   min-height: 3px;
@@ -53,34 +52,34 @@
   background: var(--border-control);
 }
 
-/* One after another, from the oldest week to this one. */
-.week-bar {
+/* One after another, from left to right. */
+.bar-fill {
   transform-origin: bottom;
-  animation: week-bar-in var(--motion-slide) ease-out backwards;
+  animation: bar-in var(--motion-slide) ease-out backwards;
 }
 
-@keyframes week-bar-in {
+@keyframes bar-in {
   from {
     transform: scaleY(0);
   }
 }
 
-/* A week without playing: a line, not a small bar. */
-.week-bar:not([style*='height']) {
+/* Nothing played: a line, not a small bar. */
+.bar-empty {
   height: 1px;
   min-height: 0;
   border-radius: 0;
 }
 
-.week-now .week-bar {
+.bar-current .bar-fill {
   background: var(--accent-base);
 }
 
-.week-reading .week-bar {
+.bar-reading .bar-fill {
   background: var(--text-primary);
 }
 
-.week-value {
+.bar-value {
   margin-bottom: var(--space-4);
   color: var(--text-secondary);
   font: var(--type-caption-strong);
@@ -88,27 +87,29 @@
   white-space: nowrap;
 }
 
-.week-now .week-value {
+.bar-current .bar-value {
   color: var(--text-primary);
 }
 
-.weeks-months {
+.bar-chart-ticks {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
   margin: var(--space-12) calc(-1 * var(--space-4)) 0;
   color: var(--text-secondary);
   font: var(--type-caption);
   letter-spacing: 0;
 }
 
-.weeks-month {
+.bar-chart-tick {
   grid-row: 1;
-  grid-column-end: span 3;
   /* Lines up with the bar, which has half a gap on each side. */
   padding: 0 var(--space-4);
   white-space: nowrap;
 }
 
-.weeks-month-end {
+.bar-chart-tick-end {
   text-align: end;
+}
+
+.bar-chart-tall .bar-chart-bars {
+  height: 216px;
 }

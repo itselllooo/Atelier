@@ -54,16 +54,27 @@ export function hoursShort(seconds: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
-/** The last 12 weeks: when each began, on Monday at midnight, and when the
- * current one ends. */
-export function weekEdges(now = new Date()): number[] {
+/** "5 h 20 min", "40 min", for large type. */
+export function durationShort(seconds: number): string {
+  const total = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return [hours > 0 && `${hours} h`, minutes > 0 && `${minutes} min`].filter(Boolean).join(' ');
+}
+
+/** The last 12 weeks by day: when each day began, from a Monday at midnight,
+ * and when this Sunday ends. */
+export function dayEdges(now = new Date()): number[] {
   const monday = now.getDate() - ((now.getDay() + 6) % 7);
-  return Array.from({ length: 13 }, (_, week) =>
+  return Array.from({ length: 85 }, (_, day) =>
     Math.floor(
-      new Date(now.getFullYear(), now.getMonth(), monday + 7 * (week - 11)).getTime() / 1000,
+      new Date(now.getFullYear(), now.getMonth(), monday - 77 + day).getTime() / 1000,
     ),
   );
 }
+
+/** The same 12 weeks, only when each week began and when this one ends. */
+export const weekEdges = (now = new Date()) => dayEdges(now).filter((_, day) => day % 7 === 0);
 
 /** "October" */
 export const month = (unixSeconds: number) => monthName.format(new Date(unixSeconds * 1000));

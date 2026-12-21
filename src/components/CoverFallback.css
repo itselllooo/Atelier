@@ -55,6 +55,25 @@
   }
 }
 
+/* On the smallest ones the line moves aside too. */
+@container (max-width: 150px) {
+  .cover-fallback::before {
+    left: 11px;
+  }
+
+  .cover-fallback::after {
+    top: calc(var(--fallback-top, 23px) + 7px);
+    left: 7px;
+  }
+
+  .cover-fallback-title {
+    right: var(--space-4);
+    left: 24px;
+    font: var(--type-label-strong);
+    letter-spacing: var(--track-label);
+  }
+}
+
 /* Room for a notice at the top of the cover, like "Store not found". */
 .store-missing .cover-fallback {
   --fallback-top: 56px;
