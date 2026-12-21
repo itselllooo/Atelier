@@ -1,0 +1,32 @@
+.window-controls {
+  display: flex;
+  flex: none;
+}
+
+.window-controls button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: var(--size-titlebar);
+}
+
+.window-controls button:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.window-controls-app button:hover {
+  background: var(--bg-hover);
+}
+
+.window-controls-art {
+  color: var(--fixed-on-plate);
+}
+
+.window-controls-art button:hover {
+  background: var(--fixed-plate);
+}
+
+.window-controls .window-close:hover {
+  background: var(--fixed-close-hover);
+  color: var(--fixed-on-plate);
+}

@@ -1,0 +1,30 @@
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-control-m);
+  height: var(--size-control-m);
+  border-radius: var(--radius-control);
+}
+
+.icon-button-app {
+  background: var(--bg-raised);
+}
+
+.icon-button-app:hover:enabled {
+  background: var(--bg-hover);
+}
+
+.icon-button-art {
+  border: 1px solid var(--fixed-plate-border);
+  background: var(--fixed-plate);
+  color: var(--fixed-on-plate);
+}
+
+.icon-button-art:hover:enabled {
+  border-color: var(--fixed-plate-border-hover);
+}
+
+.icon-button:disabled {
+  opacity: 0.45;
+}

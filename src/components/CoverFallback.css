@@ -1,0 +1,61 @@
+.cover-fallback {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  border: 1px solid var(--border-subtle);
+  border-radius: inherit;
+  background: var(--bg-raised);
+}
+
+/* The line */
+.cover-fallback::before {
+  position: absolute;
+  inset: 0 auto 0 23px;
+  width: 1px;
+  background: var(--border-control);
+  content: '';
+}
+
+/* The dot, with a gap around it */
+.cover-fallback::after {
+  position: absolute;
+  top: calc(var(--fallback-top, 23px) + 9px);
+  left: 19px;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  background: var(--text-secondary);
+  box-shadow: 0 0 0 3px var(--bg-raised);
+  content: '';
+}
+
+.cover-fallback-title {
+  position: absolute;
+  top: var(--fallback-top, 23px);
+  right: var(--space-12);
+  left: 43px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  color: var(--text-primary);
+  text-align: start;
+  font: var(--type-title-2);
+  letter-spacing: var(--track-title-2);
+  overflow-wrap: break-word;
+}
+
+/* On narrow covers the larger size would break words in two. */
+@container (max-width: 180px) {
+  .cover-fallback-title {
+    top: calc(var(--fallback-top, 23px) + 2px);
+    font: var(--type-title-3);
+    letter-spacing: var(--track-title-3);
+  }
+}
+
+/* Room for a notice at the top of the cover, like "Store not found". */
+.store-missing .cover-fallback {
+  --fallback-top: 56px;
+}

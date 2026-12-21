@@ -1,0 +1,29 @@
+/* Two columns of grouped rows on wide windows, as designed. */
+.settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-32);
+  margin-top: var(--space-32);
+}
+
+@media (min-width: 1400px) {
+  .settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.settings-wide {
+  grid-column: 1 / -1;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.settings-heading {
+  font: var(--type-title-3);
+  letter-spacing: var(--track-title-3);
+}

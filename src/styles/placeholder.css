@@ -1,0 +1,18 @@
+/* Gray bars that stand in for text while games load. They don't animate. */
+.placeholder {
+  display: block;
+  border-radius: var(--radius-placeholder);
+  background: var(--bg-raised);
+}
+
+.placeholder-title {
+  width: 68%;
+  height: 14px;
+  margin-top: var(--space-12);
+}
+
+.placeholder-meta {
+  width: 36%;
+  height: 12px;
+  margin-top: var(--space-12);
+}

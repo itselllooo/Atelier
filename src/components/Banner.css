@@ -1,0 +1,27 @@
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 60px;
+  padding: var(--space-12) var(--space-12) var(--space-12) var(--space-16);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+}
+
+.banner > .icon {
+  color: var(--text-secondary);
+}
+
+.banner-warning {
+  background: var(--status-warn-bg);
+}
+
+.banner-warning > .icon {
+  color: var(--status-warn);
+}
+
+.banner-message {
+  flex: 1;
+  font: var(--type-label);
+  letter-spacing: var(--track-label);
+}
