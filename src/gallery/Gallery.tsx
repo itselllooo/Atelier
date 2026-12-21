@@ -8,6 +8,7 @@ import { Field } from '../components/Field';
 import { GameCard, GameCardPlaceholder } from '../components/GameCard';
 import { IconButton } from '../components/IconButton';
 import { ListGroup, ListRow } from '../components/ListRow';
+import { Menu, MenuItem } from '../components/Menu';
 import { RecentCard, RecentCardPlaceholder } from '../components/RecentCard';
 import { Select } from '../components/Select';
 import { StatTile } from '../components/StatTile';
@@ -15,6 +16,8 @@ import { StoreBadge, storeNames, type StoreId } from '../components/StoreBadge';
 import { Tabs } from '../components/Tabs';
 import { Toast } from '../components/Toast';
 import { Toggle } from '../components/Toggle';
+import { Notice } from '../pages/game/Notice';
+import { ReviewList } from '../pages/game/ReviewList';
 import { ScanLine } from '../pages/library/ScanLine';
 import { SortButton } from '../pages/library/SortButton';
 import { Icon, type IconName } from '../icons/Icon';
@@ -255,6 +258,38 @@ export function Gallery() {
           <Banner kind="offline" action={<Button>Try again</Button>}>
             You’re offline. New artwork will load when you reconnect.
           </Banner>
+        </div>
+      </Section>
+
+      <Section title="Game page">
+        <Menu label="More">
+          {(close) => (
+            <>
+              <MenuItem icon="pencil" onClick={close}>
+                Edit name and cover
+              </MenuItem>
+              <MenuItem icon="folder" onClick={close}>
+                Open folder
+              </MenuItem>
+            </>
+          )}
+        </Menu>
+        <div className="gallery-wide">
+          <Notice
+            icon="wifi-off"
+            title="Trailers and photos need the internet"
+            action={<Button>Try again</Button>}
+          >
+            Play still works. These will load when you reconnect.
+          </Notice>
+        </div>
+        <div className="gallery-wide">
+          <ReviewList
+            reviews={[
+              { recommended: true, text: 'Calm, clever and over too soon.', hours: 12 },
+              { recommended: false, text: 'It stops with an error on my PC.', hours: 0 },
+            ]}
+          />
         </div>
       </Section>
 
