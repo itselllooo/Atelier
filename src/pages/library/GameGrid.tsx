@@ -27,10 +27,21 @@ interface GameGridProps {
   /** Changes when the library changes, so loaded pages are dropped. */
   version: number;
   missingStores: ReadonlySet<Source>;
+  /** The card to focus once it's there, after its game's page closed. */
+  focus: { current: number | null };
+  onOpen: (id: number) => void;
   onPlay: (game: GameRow) => void;
 }
 
-export function GameGrid({ query, total, version, missingStores, onPlay }: GameGridProps) {
+export function GameGrid({
+  query,
+  total,
+  version,
+  missingStores,
+  focus,
+  onOpen,
+  onPlay,
+}: GameGridProps) {
   const grid = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [view, setView] = useState({ top: 0, height: 0 });
@@ -73,15 +84,18 @@ export function GameGrid({ query, total, version, missingStores, onPlay }: GameG
     };
   }, []);
 
-  // A new search, filter, sort or scan result drops what was loaded, and
-  // answers still on their way for the old one are ignored.
-  const queryKey = `${query.source ?? ''}|${query.sort}|${query.search}|${version}`;
-  const loadedFor = useRef('');
-  if (loadedFor.current !== queryKey) {
-    loadedFor.current = queryKey;
+  // A new search, filter or sort drops what was loaded. When only the library
+  // changed, the old cards stay until the new ones arrive, so nothing blinks.
+  // Either way, answers still on their way for the old state are ignored.
+  const queryKey = `${query.source ?? ''}|${query.favorites}|${query.sort}|${query.search}`;
+  const loadedFor = useRef({ queryKey: '', version: -1 });
+  const old = useRef(new Set<number>());
+  if (loadedFor.current.queryKey !== queryKey || loadedFor.current.version !== version) {
+    if (loadedFor.current.queryKey !== queryKey) pages.current.clear();
+    loadedFor.current = { queryKey, version };
     generation.current += 1;
-    pages.current.clear();
     loading.current.clear();
+    old.current = new Set(pages.current.keys());
   }
 
   const columns = columnsFor(width);
@@ -96,32 +110,49 @@ export function GameGrid({ query, total, version, missingStores, onPlay }: GameG
   const first = firstRow * columns;
   const last = Math.min(total - 1, (lastRow + 1) * columns - 1);
 
+  // Runs after each render: the card appears once its games have loaded.
+  useEffect(() => {
+    if (focus.current === null) return;
+    const card = grid.current?.querySelector<HTMLElement>(
+      `[data-game="${focus.current}"] .game-card-open`,
+    );
+    if (card) {
+      card.focus({ preventScroll: true });
+      focus.current = null;
+    }
+  });
+
   useEffect(() => {
     if (last < first) return;
     const firstPage = Math.floor(first / PAGE);
     const lastPage = Math.floor(last / PAGE);
     // Forget pages far from the screen.
     for (const page of pages.current.keys()) {
-      if (page < firstPage - KEEP || page > lastPage + KEEP) pages.current.delete(page);
+      if (page < firstPage - KEEP || page > lastPage + KEEP) {
+        pages.current.delete(page);
+        old.current.delete(page);
+      }
     }
-    const current = generation.current;
+    const asked = generation.current;
     for (let page = firstPage; page <= lastPage; page++) {
-      if (pages.current.has(page) || loading.current.has(page)) continue;
+      const current = pages.current.has(page) && !old.current.has(page);
+      if (current || loading.current.has(page)) continue;
       loading.current.add(page);
       libraryPage(query, page * PAGE, PAGE).then(
         (games) => {
-          if (generation.current !== current) return;
+          if (generation.current !== asked) return;
           loading.current.delete(page);
+          old.current.delete(page);
           pages.current.set(page, games);
           setLoaded((n) => n + 1);
         },
         () => {
-          if (generation.current === current) loading.current.delete(page);
+          if (generation.current === asked) loading.current.delete(page);
         },
       );
     }
-    // `query` and `version` are part of `queryKey`.
-  }, [first, last, queryKey]);
+    // `query` is part of `queryKey`.
+  }, [first, last, queryKey, version]);
 
   const cells = [];
   for (let index = first; index <= last && cardWidth > 0; index++) {
@@ -132,6 +163,7 @@ export function GameGrid({ query, total, version, missingStores, onPlay }: GameG
       <div
         key={game ? game.id : `slot-${index}`}
         className="game-grid-cell"
+        data-game={game?.id}
         role="listitem"
         aria-posinset={index + 1}
         aria-setsize={total}
@@ -147,6 +179,7 @@ export function GameGrid({ query, total, version, missingStores, onPlay }: GameG
             meta={cardMeta(game)}
             cover={game.cover ? artworkUrl(game.id, 'cover', game.cover, cardWidth) : undefined}
             storeMissing={missingStores.has(game.source)}
+            onOpen={() => onOpen(game.id)}
             onPlay={() => onPlay(game)}
           />
         ) : (

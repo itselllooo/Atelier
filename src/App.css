@@ -36,6 +36,36 @@
   flex: 1;
 }
 
+.page::-webkit-scrollbar {
+  width: 14px;
+}
+
+.page::-webkit-scrollbar-thumb {
+  border: 4px solid var(--bg-canvas);
+  border-radius: var(--radius-full);
+  background: var(--border-control);
+}
+
+/* A game's page reaches the top of the window, under its buttons. The
+   scrollbar starts below them. */
+.page-game {
+  padding: 0;
+}
+
+.page-game::-webkit-scrollbar-track {
+  margin-top: 64px;
+}
+
+.titlebar-game {
+  z-index: 4;
+  left: auto;
+  background: none;
+}
+
+.titlebar-pinned {
+  top: var(--space-12);
+}
+
 .page-banner {
   margin-bottom: var(--space-24);
 }

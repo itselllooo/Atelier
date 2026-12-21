@@ -1,0 +1,19 @@
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-20);
+  padding: var(--space-24);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.notice-text {
+  flex: 1;
+}
+
+.notice-title {
+  margin-bottom: var(--space-4);
+  color: var(--text-primary);
+  font: var(--type-body-strong);
+}

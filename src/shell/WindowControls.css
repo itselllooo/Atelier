@@ -22,6 +22,11 @@
   color: var(--fixed-on-plate);
 }
 
+/* Readable on any artwork, also a bright one. */
+.window-controls-art .icon {
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));
+}
+
 .window-controls-art button:hover {
   background: var(--fixed-plate);
 }

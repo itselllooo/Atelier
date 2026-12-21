@@ -4,6 +4,8 @@ import { IconButton } from './IconButton';
 import './RecentCard.css';
 
 interface RecentCardProps {
+  /** Finds the card again after its game's page. */
+  id?: number;
   title: string;
   /** The line under the title, for example "Played today". */
   meta: string;
@@ -16,7 +18,7 @@ interface RecentCardProps {
   playBlocked?: string;
 }
 
-export function RecentCard({ title, meta, art, onOpen, onPlay, playBlocked }: RecentCardProps) {
+export function RecentCard({ id, title, meta, art, onOpen, onPlay, playBlocked }: RecentCardProps) {
   const [failed, setFailed] = useState<string>();
   const picture =
     art && art !== failed ? (
@@ -30,6 +32,7 @@ export function RecentCard({ title, meta, art, onOpen, onPlay, playBlocked }: Re
         <button
           type="button"
           className="recent-card-art"
+          data-recent={id}
           aria-label={`${title}, ${meta}`}
           onClick={onOpen}
         >

@@ -13,6 +13,8 @@ const dayMonthYear = new Intl.DateTimeFormat(LOCALE, {
   year: 'numeric',
 });
 
+const clock = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
+
 export const sourceNames: Record<Source, string> = {
   steam: 'Steam',
   epic: 'Epic Games',
@@ -32,15 +34,55 @@ export function playtime(minutes: number | null): string | null {
 }
 
 /** "Played today", "Played Friday", "Played 15 December". */
-export function played(unixSeconds: number, now = new Date()): string {
+export function played(unixSeconds: number): string {
+  return `Played ${inSentence(day(unixSeconds))}`;
+}
+
+/** "today", "on Friday", "on 15 December". */
+export function onDay(unixSeconds: number): string {
+  const name = day(unixSeconds);
+  return name === inSentence(name) ? `on ${name}` : inSentence(name);
+}
+
+const inSentence = (name: string) =>
+  name === 'Today' || name === 'Yesterday' ? name.toLowerCase() : name;
+
+/** "Today", "Yesterday", "Friday", "15 December". */
+export function day(unixSeconds: number, now = new Date()): string {
   const date = new Date(unixSeconds * 1000);
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Math.floor((startOfToday.getTime() - date.getTime()) / 86_400_000) + 1;
-  if (date >= startOfToday) return 'Played today';
-  if (days <= 1) return 'Played yesterday';
-  if (days < 7) return `Played ${weekday.format(date)}`;
-  if (date.getFullYear() === now.getFullYear()) return `Played ${dayMonth.format(date)}`;
-  return `Played ${dayMonthYear.format(date)}`;
+  if (date >= startOfToday) return 'Today';
+  if (days <= 1) return 'Yesterday';
+  if (days < 7) return weekday.format(date);
+  if (date.getFullYear() === now.getFullYear()) return dayMonth.format(date);
+  return dayMonthYear.format(date);
+}
+
+/** "21:14" */
+export function time(unixSeconds: number): string {
+  return clock.format(new Date(unixSeconds * 1000));
+}
+
+/** "just now", "5 minutes ago", "yesterday". */
+export function ago(unixSeconds: number, now = Date.now()): string {
+  const minutes = Math.floor((now / 1000 - unixSeconds) / 60);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${count(minutes, 'minute', 'minutes')} ago`;
+  if (minutes < 60 * 24) return `${count(Math.floor(minutes / 60), 'hour', 'hours')} ago`;
+  return `${count(Math.floor(minutes / 60 / 24), 'day', 'days')} ago`;
+}
+
+/** "58.4 GB", counted like Windows does. */
+export function bytes(amount: number): string {
+  const units = ['MB', 'GB', 'TB'];
+  let value = amount / 1024 ** 2;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value >= 100 || value === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
 /** The line under a card's title. */

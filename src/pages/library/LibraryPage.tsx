@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
@@ -12,6 +12,7 @@ import {
   libraryCount,
   libraryOverview,
   refreshLibrary,
+  storeIsGone,
   useBackendEvent,
   type GameRow,
   type Overview,
@@ -30,25 +31,66 @@ import './LibraryPage.css';
 const SORT_KEY = 'library-sort';
 const sorts: readonly Sort[] = ['lastPlayed', 'name', 'playtime', 'recentlyAdded'];
 
+/** What to come back to after a game's page. Kept up to date while the library
+ * is open. */
+export interface LibraryView {
+  source: Source | 'all' | 'favorites';
+  search: string;
+  scroll: number;
+  /** The card whose game was opened. */
+  opened: { id: number; recent: boolean } | null;
+}
+
 interface LibraryPageProps {
+  view: LibraryView;
   onAddGame: () => void;
+  onOpen: (id: number) => void;
   onPlay: (game: GameRow) => void;
   /** Shows a message from the page, like an error from Find Steam. */
   onMessage: (text: string) => void;
 }
 
-export function LibraryPage({ onAddGame, onPlay, onMessage }: LibraryPageProps) {
+export function LibraryPage({ view, onAddGame, onOpen, onPlay, onMessage }: LibraryPageProps) {
   const [overview, setOverview] = useState<Overview>();
   const [progress, setProgress] = useState<ScanProgress | null>(null);
   const [version, setVersion] = useState(0);
-  const [source, setSource] = useState<Source | 'all'>('all');
+  const [source, setSource] = useState<LibraryView['source']>(view.source);
   const [sort, setSort] = useState<Sort>(() => {
     const saved = localStorage.getItem(SORT_KEY);
     return sorts.find((option) => option === saved) ?? 'lastPlayed';
   });
-  const [typed, setTyped] = useState('');
-  const [search, setSearch] = useState('');
+  const [typed, setTyped] = useState(view.search);
+  const [search, setSearch] = useState(view.search);
   const [total, setTotal] = useState(0);
+  const page = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    view.source = source;
+    view.search = search;
+  }, [view, source, search]);
+
+  const gridFocus = useRef(view.opened && !view.opened.recent ? view.opened.id : null);
+  const open = (id: number, recent: boolean) => {
+    view.opened = { id, recent };
+    onOpen(id);
+  };
+
+  // Back where the user was, once the grid is tall enough again.
+  const ready = overview !== undefined && total > 0;
+  useLayoutEffect(() => {
+    if (!ready) return;
+    if (view.opened?.recent) {
+      page.current
+        ?.querySelector<HTMLElement>(`[data-recent="${view.opened.id}"]`)
+        ?.focus({ preventScroll: true });
+    }
+    view.opened = null;
+    if (view.scroll === 0) return;
+    const scroller = page.current?.closest('.page');
+    // The grid knows its height one frame later, after measuring its width.
+    const frame = requestAnimationFrame(() => scroller?.scrollTo(0, view.scroll));
+    return () => cancelAnimationFrame(frame);
+  }, [ready, view]);
 
   const reload = useCallback(() => {
     libraryOverview().then((next) => {
@@ -68,12 +110,21 @@ export function LibraryPage({ onAddGame, onPlay, onMessage }: LibraryPageProps) 
     return () => window.clearTimeout(timer);
   }, [typed]);
 
-  // A filter for a store with no games left goes back to All.
+  // A filter with no games left goes back to All.
   const counts = overview?.counts ?? [];
-  const activeSource = source !== 'all' && counts.some((c) => c.source === source) ? source : 'all';
+  const filterWorks =
+    source === 'favorites'
+      ? (overview?.favorites ?? 1) > 0
+      : overview === undefined || counts.some((c) => c.source === source);
+  const activeSource = filterWorks ? source : 'all';
 
   const query: Query = useMemo(
-    () => ({ source: activeSource === 'all' ? null : activeSource, search, sort }),
+    () => ({
+      source: activeSource === 'all' || activeSource === 'favorites' ? null : activeSource,
+      favorites: activeSource === 'favorites',
+      search,
+      sort,
+    }),
     [activeSource, search, sort],
   );
 
@@ -85,10 +136,7 @@ export function LibraryPage({ onAddGame, onPlay, onMessage }: LibraryPageProps) 
     const missing = new Set<Source>();
     for (const status of overview?.sources ?? []) {
       const hasGames = counts.some((c) => c.source === status.source && c.count > 0);
-      const gone =
-        status.state === 'launcherMissing' ||
-        (status.state === 'notInstalled' && status.source !== 'gog');
-      if (gone && hasGames) missing.add(status.source);
+      if (hasGames && storeIsGone(status.source, status.state)) missing.add(status.source);
     }
     return missing;
   }, [overview, counts]);
@@ -138,12 +186,15 @@ export function LibraryPage({ onAddGame, onPlay, onMessage }: LibraryPageProps) 
 
   const tabs = [
     { value: 'all' as const, label: 'All', count: overview.total },
+    ...(overview.favorites > 0
+      ? [{ value: 'favorites' as const, label: 'Favorites', count: overview.favorites }]
+      : []),
     ...counts.map((c) => ({ value: c.source, label: sourceNames[c.source], count: c.count })),
   ];
   const showRecent = search === '' && activeSource === 'all' && overview.recent.length > 0;
 
   return (
-    <div className="library">
+    <div ref={page} className="library">
       <PageHeader title="Library" note={count(overview.total, 'game', 'games')}>
         <div className="library-search">
           <Field
@@ -204,10 +255,12 @@ export function LibraryPage({ onAddGame, onPlay, onMessage }: LibraryPageProps) 
             {overview.recent.map((game) => (
               <RecentCard
                 key={game.id}
+                id={game.id}
                 title={game.title}
                 meta={game.lastPlayedAt ? played(game.lastPlayedAt) : ''}
                 art={game.wide ? artworkUrl(game.id, 'wide', game.wide, 416) : undefined}
                 playBlocked={missingStores.has(game.source) ? 'Store not found' : undefined}
+                onOpen={() => open(game.id, true)}
                 onPlay={() => onPlay(game)}
               />
             ))}
@@ -234,6 +287,8 @@ export function LibraryPage({ onAddGame, onPlay, onMessage }: LibraryPageProps) 
           total={total}
           version={version}
           missingStores={missingStores}
+          focus={gridFocus}
+          onOpen={(id) => open(id, false)}
           onPlay={onPlay}
         />
       )}

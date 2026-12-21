@@ -1,10 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Banner } from '../components/Banner';
+import { Button } from '../components/Button';
+import { Field } from '../components/Field';
 import { ListGroup, ListRow } from '../components/ListRow';
 import { PageHeader } from '../components/PageHeader';
 import { Select } from '../components/Select';
 import { Toggle } from '../components/Toggle';
-import { loadStartup, saveFlag, saveTheme } from '../lib/backend';
+import {
+  addLibraryFolder,
+  clearArtwork,
+  findSteam,
+  loadStartup,
+  removeLibraryFolder,
+  saveFlag,
+  saveSteamGridDbKey,
+  saveTheme,
+  setHidden,
+  settingsOverview,
+  useBackendEvent,
+  type Flag,
+  type SettingsOverview,
+} from '../lib/backend';
+import { ago, bytes, count, sourceNames } from '../lib/format';
 import { applyTheme, currentTheme, type Theme } from '../lib/theme';
 import './SettingsPage.css';
 
@@ -14,23 +31,32 @@ const themes = [
   { value: 'system', label: 'Same as Windows' },
 ] as const satisfies readonly { value: Theme; label: string }[];
 
-type Flag = 'scanOnStart' | 'closeOnPlay';
-
-export function SettingsPage() {
+export function SettingsPage({ onAddGame }: { onAddGame: () => void }) {
   const [theme, setTheme] = useState(currentTheme);
   const [flags, setFlags] = useState<Record<Flag, boolean>>();
+  const [overview, setOverview] = useState<SettingsOverview>();
   const [error, setError] = useState<string>();
+
+  const load = useCallback(() => {
+    settingsOverview().then(setOverview, () => undefined);
+  }, []);
+  useEffect(load, [load]);
+  useBackendEvent('library-changed', load);
 
   useEffect(() => {
     loadStartup().then(
-      ({ scanOnStart, closeOnPlay }) => setFlags({ scanOnStart, closeOnPlay }),
-      () => setFlags({ scanOnStart: true, closeOnPlay: true }),
+      ({ scanOnStart, closeOnPlay, downloads }) =>
+        setFlags({ scanOnStart, closeOnPlay, downloads }),
+      () => setFlags({ scanOnStart: true, closeOnPlay: true, downloads: true }),
     );
   }, []);
 
-  const saved = (promise: Promise<void>) =>
+  const saved = (promise: Promise<unknown>) =>
     promise.then(
-      () => setError(undefined),
+      () => {
+        setError(undefined);
+        load();
+      },
       (reason: unknown) => setError(String(reason)),
     );
 
@@ -40,25 +66,100 @@ export function SettingsPage() {
     saved(saveTheme(picked));
   };
 
-  const toggle = (flag: Flag) => (on: boolean) => {
-    setFlags((current) => current && { ...current, [flag]: on });
-    saved(saveFlag(flag, on));
-  };
+  const toggle = (flag: Flag, label: string) =>
+    flags && (
+      <Toggle
+        label={label}
+        checked={flags[flag]}
+        onChange={(on) => {
+          setFlags({ ...flags, [flag]: on });
+          saved(saveFlag(flag, on));
+        }}
+      />
+    );
 
   return (
     <>
       <PageHeader title="Settings" />
+      {error && (
+        <div className="settings-error">
+          <Banner kind="warning" action={<Button onClick={() => setError(undefined)}>OK</Button>}>
+            {error}
+          </Banner>
+        </div>
+      )}
       <div className="settings">
-        {error && (
-          <div className="settings-wide">
-            <Banner kind="warning">That change couldn’t be saved. Reason: {error}</Banner>
-          </div>
-        )}
-        <section className="settings-section" aria-labelledby="settings-appearance">
-          <h2 id="settings-appearance" className="settings-heading">
-            Appearance
-          </h2>
-          <ListGroup>
+        <div className="settings-column">
+          {overview && (
+            <Section title="Stores">
+              {overview.stores.map(({ source, games, state }) => {
+                const missing = state === 'notInstalled' || state === 'launcherMissing';
+                const updated = overview.scannedAt ? `, updated ${ago(overview.scannedAt)}` : '';
+                return (
+                  <ListRow
+                    key={source}
+                    title={sourceNames[source]}
+                    description={
+                      missing && source !== 'custom'
+                        ? 'Not found on this PC'
+                        : count(games, 'game', 'games') + (source === 'custom' ? '' : updated)
+                    }
+                    trailing={
+                      source === 'steam' ? (
+                        <Button onClick={() => saved(findSteam())}>
+                          {missing ? 'Find' : 'Change folder'}
+                        </Button>
+                      ) : source === 'custom' ? (
+                        <Button onClick={onAddGame}>Add game</Button>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
+            </Section>
+          )}
+          {overview && (
+            <Section
+              title="Library folders"
+              action={
+                <Button kind="ghost" icon="plus" onClick={() => saved(addLibraryFolder())}>
+                  Add folder
+                </Button>
+              }
+            >
+              {overview.folders.length === 0 && (
+                <ListRow
+                  title="No folders yet"
+                  description="Add a folder with games, and “Add game” lists what’s in it"
+                />
+              )}
+              {overview.folders.map((folder) => (
+                <ListRow
+                  key={folder.path}
+                  title={folder.path}
+                  description={
+                    folder.missing
+                      ? 'Not found. Is its drive connected?'
+                      : [
+                          `${count(folder.games, 'game', 'games')} in your library`,
+                          folder.freeBytes !== null && `${bytes(folder.freeBytes)} free`,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')
+                  }
+                  trailing={
+                    <Button
+                      aria-label={`Remove ${folder.path}`}
+                      onClick={() => saved(removeLibraryFolder(folder.path))}
+                    >
+                      Remove
+                    </Button>
+                  }
+                />
+              ))}
+            </Section>
+          )}
+          <Section title="Appearance">
             <ListRow
               title="Theme"
               description="Dark, light, or the same as Windows"
@@ -66,40 +167,167 @@ export function SettingsPage() {
                 <Select label="Theme" options={themes} value={theme} onChange={pickTheme} />
               }
             />
-          </ListGroup>
-        </section>
-        {flags && (
-          <section className="settings-section" aria-labelledby="settings-startup">
-            <h2 id="settings-startup" className="settings-heading">
-              Startup
-            </h2>
-            <ListGroup>
+          </Section>
+        </div>
+        <div className="settings-column">
+          {flags && (
+            <Section title="Startup">
               <ListRow
                 title="Look for new games on start"
                 description="Otherwise press Refresh in the library to look"
-                trailing={
-                  <Toggle
-                    label="Look for new games on start"
-                    checked={flags.scanOnStart}
-                    onChange={toggle('scanOnStart')}
-                  />
-                }
+                trailing={toggle('scanOnStart', 'Look for new games on start')}
               />
               <ListRow
                 title="Free memory while a game runs"
                 description="Closes this window when a game starts. Off: minimizes it instead"
+                trailing={toggle('closeOnPlay', 'Free memory while a game runs')}
+              />
+            </Section>
+          )}
+          {flags && overview && (
+            <Section title="Privacy and downloads">
+              <ListRow
+                title="Download artwork and reviews"
+                description="Turn this off to keep Atelier fully offline"
+                trailing={toggle('downloads', 'Download artwork and reviews')}
+              />
+              <ListRow
+                title="Saved artwork"
+                description={`${bytes(overview.artworkBytes)} on this PC`}
                 trailing={
-                  <Toggle
-                    label="Free memory while a game runs"
-                    checked={flags.closeOnPlay}
-                    onChange={toggle('closeOnPlay')}
-                  />
+                  <Button
+                    disabled={overview.artworkBytes === 0}
+                    onClick={() => saved(clearArtwork())}
+                  >
+                    Clear
+                  </Button>
                 }
               />
-            </ListGroup>
-          </section>
-        )}
+              <KeyRow hasKey={overview.hasSteamgriddbKey} onSaved={load} />
+            </Section>
+          )}
+          {overview && overview.hidden.length > 0 && (
+            <Section title="Hidden games">
+              {overview.hidden.map((game) => (
+                <ListRow
+                  key={game.id}
+                  title={game.title}
+                  description={
+                    game.notAGame
+                      ? `Hidden by Atelier: ${sourceNames[game.source]} lists it as software`
+                      : 'Hidden by you'
+                  }
+                  trailing={
+                    <Button
+                      aria-label={`Show ${game.title}`}
+                      onClick={() => saved(setHidden(game.id, false))}
+                    >
+                      Show
+                    </Button>
+                  }
+                />
+              ))}
+            </Section>
+          )}
+        </div>
       </div>
     </>
+  );
+}
+
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="settings-section" aria-label={title}>
+      <div className="settings-section-header">
+        <h2 className="settings-heading">{title}</h2>
+        {action}
+      </div>
+      <ListGroup>{children}</ListGroup>
+    </section>
+  );
+}
+
+/** The optional key for more covers. A saved key is never shown again. */
+function KeyRow({ hasKey, onSaved }: { hasKey: boolean; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [key, setKey] = useState('');
+  const [problem, setProblem] = useState<string>();
+  const [checking, setChecking] = useState(false);
+
+  const save = (value: string) => {
+    setChecking(true);
+    saveSteamGridDbKey(value)
+      .then(
+        () => {
+          setEditing(false);
+          setKey('');
+          setProblem(undefined);
+          onSaved();
+        },
+        (reason: unknown) => setProblem(String(reason)),
+      )
+      .finally(() => setChecking(false));
+  };
+
+  if (!editing) {
+    return (
+      <ListRow
+        title="SteamGridDB key"
+        description={
+          hasKey
+            ? 'Saved, encrypted on this PC'
+            : 'Optional. Finds covers for games without one, with your own free key'
+        }
+        trailing={
+          hasKey ? (
+            <Button onClick={() => save('')} disabled={checking}>
+              Remove
+            </Button>
+          ) : (
+            <Button onClick={() => setEditing(true)}>Add key</Button>
+          )
+        }
+      />
+    );
+  }
+  return (
+    <form
+      className="settings-key"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (key.trim()) save(key);
+      }}
+    >
+      <Field
+        label="SteamGridDB key"
+        type="password"
+        autoComplete="off"
+        placeholder="From steamgriddb.com, Preferences, API"
+        value={key}
+        onChange={(event) => setKey(event.target.value)}
+        error={problem}
+      />
+      <div className="settings-key-actions">
+        <Button
+          onClick={() => {
+            setEditing(false);
+            setProblem(undefined);
+          }}
+        >
+          Cancel
+        </Button>
+        <Button kind="primary" type="submit" disabled={checking || !key.trim()}>
+          {checking ? 'Checking…' : 'Save'}
+        </Button>
+      </div>
+    </form>
   );
 }
