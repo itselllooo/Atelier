@@ -1,14 +1,16 @@
 {
   "name": "atelier",
   "private": true,
+  "description": "All your games in one simple place",
   "version": "0.1.0",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "app": "tauri dev",
     "app:build": "tauri build",
     "gallery": "vite --open /gallery.html",
     "measure": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/measure-memory.ps1",
+    "licenses": "node scripts/third-party.mjs",
     "build:helper": "node scripts/build-helper.mjs",
     "build:ui": "tsc --noEmit && vite build",
     "dev:app": "npm run build:helper && vite",
