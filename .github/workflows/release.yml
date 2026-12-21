@@ -1,0 +1,42 @@
+name: Release
+
+# Pushing a tag like v0.1.0 builds the installer and prepares a draft release.
+# Nobody sees it until someone reads it and presses "Publish".
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    name: Installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: The tag matches the version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME, but package.json says $version." }
+      - run: npm run build:helper
+      - run: cargo test --workspace --locked
+      - run: npm run app:build
+      - name: Prepare the draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Copy-Item target/release/bundle/nsis/*-setup.exe Atelier_x64-setup.exe
+          $hash = (Get-FileHash Atelier_x64-setup.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  Atelier_x64-setup.exe" | Set-Content SHA256SUMS.txt
+          $changes = (Get-Content CHANGELOG.md -Raw) -split '(?m)^## ' | Where-Object { $_.StartsWith($env:GITHUB_REF_NAME.TrimStart('v')) } | Select-Object -First 1
+          $changes = ($changes -split "`n", 2)[1]
+          "$changes`n`n**SHA-256:** ``$hash``" | Set-Content notes.md
+          gh release create $env:GITHUB_REF_NAME Atelier_x64-setup.exe SHA256SUMS.txt --draft --title "Atelier $env:GITHUB_REF_NAME" --notes-file notes.md

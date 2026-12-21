@@ -1,0 +1,31 @@
+name: Something doesn't work
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Which games is it about?
+      options: [All or none, Steam, Epic Games, GOG, Games I added]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      placeholder: Atelier 0.1.0, Windows 11 25H2
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Optional. The last lines of atelier.log in %LOCALAPPDATA%\app.atelier.launcher. Remove anything private first, like folder names.
+      render: text
