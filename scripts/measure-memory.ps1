@@ -26,9 +26,12 @@ if ($launcher.Count -ne 1) {
 }
 $launcherId = $launcher[0].Id
 
-# Atelier and every process it started, directly or not.
+$helperPath = Join-Path (Split-Path $launcher[0].Path) 'atelier-helper.exe'
+
+# Atelier, every process it started, directly or not, and its helper, which may
+# have been running before.
 function Get-AtelierProcess {
-  $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name
+  $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, ExecutablePath
   $ids = [System.Collections.Generic.List[uint32]]::new()
   $ids.Add($launcherId)
   for ($i = 0; $i -lt $ids.Count; $i++) {
@@ -38,7 +41,7 @@ function Get-AtelierProcess {
       }
     }
   }
-  $all | Where-Object { $ids.Contains($_.ProcessId) }
+  $all | Where-Object { $ids.Contains($_.ProcessId) -or $_.ExecutablePath -eq $helperPath }
 }
 
 # CPU seconds used so far. Processes that have ended count as zero.

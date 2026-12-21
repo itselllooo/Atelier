@@ -3,12 +3,13 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use atelier_core::paths;
+use atelier_core::playtime::COUNT_PLAYTIME;
 use atelier_core::store::{Store, StoreError};
 use atelier_core::theme::Theme;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, WebviewWindow};
 
-use crate::{details, memory, window};
+use crate::{details, helper, memory, window};
 
 /// Look for new games each time Atelier starts.
 pub const SCAN_ON_START: &str = "scan_on_start";
@@ -66,6 +67,7 @@ pub struct Startup {
     scan_on_start: bool,
     close_on_play: bool,
     downloads: bool,
+    count_playtime: bool,
 }
 
 #[tauri::command(async)]
@@ -75,20 +77,23 @@ pub fn startup(database: State<'_, Database>) -> Startup {
             store.flag(SCAN_ON_START, true)?,
             store.flag(CLOSE_ON_PLAY, true)?,
             store.flag(DOWNLOADS, true)?,
+            store.flag(COUNT_PLAYTIME, true)?,
         ))
     });
     match flags {
-        Ok((scan_on_start, close_on_play, downloads)) => Startup {
+        Ok((scan_on_start, close_on_play, downloads, count_playtime)) => Startup {
             database_error: None,
             scan_on_start,
             close_on_play,
             downloads,
+            count_playtime,
         },
         Err(reason) => Startup {
             database_error: Some(reason),
             scan_on_start: true,
             close_on_play: true,
             downloads: true,
+            count_playtime: true,
         },
     }
 }
@@ -109,6 +114,7 @@ pub enum Flag {
     ScanOnStart,
     CloseOnPlay,
     Downloads,
+    CountPlaytime,
 }
 
 #[tauri::command(async)]
@@ -122,11 +128,14 @@ pub fn set_flag(
         Flag::ScanOnStart => SCAN_ON_START,
         Flag::CloseOnPlay => CLOSE_ON_PLAY,
         Flag::Downloads => DOWNLOADS,
+        Flag::CountPlaytime => COUNT_PLAYTIME,
     };
     database.with(|store| store.set_flag(key, on))?;
     match flag {
         Flag::Downloads if on => details::request_rest(&app),
         Flag::Downloads => details::stop(&app),
+        Flag::CountPlaytime if on => helper::turn_on(),
+        Flag::CountPlaytime => helper::turn_off(),
         _ => {}
     }
     Ok(())

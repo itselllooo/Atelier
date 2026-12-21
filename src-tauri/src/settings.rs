@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use atelier_core::detect::direct;
+use atelier_core::instance::Instance;
 use atelier_core::library::HiddenGame;
 use atelier_core::metadata::steamgriddb;
 use atelier_core::paths;
@@ -15,7 +16,7 @@ use windows::core::HSTRING;
 use crate::commands::{Database, LIBRARY_FOLDERS, SCANNED_AT, STEAMGRIDDB_KEY};
 use crate::files::{self, Picker};
 use crate::scan::{Scanner, State as StoreState};
-use crate::{details, net, secrets};
+use crate::{details, helper, net, secrets, startup};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,6 +45,9 @@ pub struct Overview {
     artwork_bytes: u64,
     has_steamgriddb_key: bool,
     hidden: Vec<HiddenGame>,
+    start_with_windows: bool,
+    /// Playtime is only counted while the helper runs.
+    helper_running: bool,
 }
 
 #[tauri::command(async)]
@@ -88,7 +92,14 @@ pub fn settings_overview(
         artwork_bytes: artwork_folders().iter().map(|dir| size(dir)).sum(),
         has_steamgriddb_key: key.is_some(),
         hidden,
+        start_with_windows: startup::is_on(),
+        helper_running: Instance::is_running(helper::NAME),
     })
+}
+
+#[tauri::command(async)]
+pub fn set_start_with_windows(on: bool) -> Result<(), String> {
+    startup::set(on)
 }
 
 /// Folders are stored one per line: a path can't contain a line break.
