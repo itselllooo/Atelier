@@ -2,6 +2,7 @@
 //! missing store, moved folders, broken files and non-English paths: a problem
 //! with one game is noted and that game is skipped, never the whole scan.
 
+pub mod direct;
 pub mod epic;
 pub mod gog;
 pub mod registry;
@@ -25,9 +26,18 @@ pub struct FoundGame {
     pub last_played: Option<i64>,
     pub playtime_minutes: Option<u32>,
     pub size_bytes: Option<u64>,
-    /// Artwork files the store already keeps on this PC.
+    /// Earned and total, when the store keeps count on this PC.
+    pub achievements: Option<(u32, u32)>,
+    pub art: Art,
+}
+
+/// Artwork files the store already keeps on this PC.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Art {
     pub cover: Option<PathBuf>,
-    pub wide_art: Option<PathBuf>,
+    pub wide: Option<PathBuf>,
+    pub hero: Option<PathBuf>,
+    pub logo: Option<PathBuf>,
 }
 
 /// How to start a game: an address like `steam://rungameid/620`, or a program.

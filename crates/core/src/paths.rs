@@ -30,7 +30,12 @@ pub fn database_file() -> Option<PathBuf> {
     data_dir().map(|dir| dir.join(DATABASE_FILE))
 }
 
-/// Resized artwork, made from the stores' own files.
+/// Resized artwork, made from the stores' own files and from downloads.
 pub fn cover_cache() -> Option<PathBuf> {
     data_dir().map(|dir| dir.join("covers"))
+}
+
+/// Pictures as they were downloaded.
+pub fn downloads() -> Option<PathBuf> {
+    data_dir().map(|dir| dir.join("downloads"))
 }

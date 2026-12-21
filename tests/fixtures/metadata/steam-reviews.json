@@ -1,0 +1,47 @@
+{
+  "response": {
+    "query_summary": {
+      "num_reviews": 3,
+      "review_score": 8,
+      "review_score_desc": "Very Positive",
+      "total_positive": 90,
+      "total_negative": 10,
+      "total_reviews": 100
+    },
+    "reviews": [
+      {
+        "recommendationid": "1",
+        "author": {
+          "steamid": "76561190000000001",
+          "playtime_forever": 900,
+          "playtime_at_review": 150
+        },
+        "language": "english",
+        "review": "[b]Lovely[/b] game.",
+        "voted_up": true
+      },
+      {
+        "recommendationid": "2",
+        "author": {
+          "steamid": "76561190000000002",
+          "playtime_forever": 60
+        },
+        "language": "english",
+        "review": "[h1][/h1]",
+        "voted_up": true
+      },
+      {
+        "recommendationid": "3",
+        "author": {
+          "steamid": "76561190000000003",
+          "playtime_forever": 60
+        },
+        "language": "english",
+        "review": "Not for me.",
+        "voted_up": false
+      }
+    ],
+    "cursor": "AoIF",
+    "total_matching": 3
+  }
+}

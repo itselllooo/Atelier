@@ -10,6 +10,7 @@ use rusqlite::{OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::detect::{FoundGame, is_address};
+use crate::metadata::{Details, Reviews};
 use crate::source::Source;
 use crate::store::{Store, StoreError};
 
@@ -28,6 +29,7 @@ pub enum Sort {
 #[serde(default, rename_all = "camelCase")]
 pub struct Query {
     pub source: Option<Source>,
+    pub favorites: bool,
     pub search: String,
     pub sort: Sort,
 }
@@ -44,6 +46,83 @@ pub struct GameRow {
     /// Changes when the artwork file changes, so the interface reloads it.
     pub cover: Option<String>,
     pub wide: Option<String>,
+    pub favorite: bool,
+}
+
+/// What a game's own page needs, besides what a store says about it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GamePage {
+    #[serde(flatten)]
+    pub row: GameRow,
+    pub hero: Option<String>,
+    pub logo: Option<String>,
+    pub install_dir: Option<String>,
+    pub size_bytes: Option<i64>,
+    /// 0 for games that were already installed at the first scan.
+    pub added_at: i64,
+    pub achievements_done: Option<u32>,
+    pub achievements_total: Option<u32>,
+    pub cover_choice: CoverChoice,
+    /// Start options, for games the user added.
+    pub args: Option<String>,
+    /// The program or address that starts it.
+    pub target: String,
+    pub direct_start: bool,
+}
+
+/// Where a game's cover comes from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CoverChoice {
+    /// The store's, or one found online.
+    #[default]
+    Auto,
+    /// The title on a plain cover.
+    Plain,
+    /// A picture the user chose.
+    Picture,
+}
+
+impl CoverChoice {
+    fn as_str(self) -> &'static str {
+        match self {
+            CoverChoice::Auto => "auto",
+            CoverChoice::Plain => "plain",
+            CoverChoice::Picture => "picture",
+        }
+    }
+}
+
+/// What the user can change about a game.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Edit {
+    pub title: String,
+    pub cover: CoverChoice,
+    /// With `Picture`: a newly chosen file, or `None` to keep the current one.
+    pub picture: Option<String>,
+    /// Only used for games the user added.
+    pub args: Option<String>,
+}
+
+/// A game that isn't shown in the library.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HiddenGame {
+    pub id: i64,
+    pub source: Source,
+    pub title: String,
+    /// Atelier hid it because it isn't a game; the user didn't.
+    pub not_a_game: bool,
+}
+
+/// Something downloaded about a game, with when. `value` is `None` when the
+/// store has nothing about it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Saved<T> {
+    pub at: i64,
+    pub value: Option<T>,
 }
 
 /// What starting a game needs.
@@ -56,6 +135,8 @@ pub struct GameLaunch {
     pub args: Option<String>,
     pub working_dir: Option<String>,
     pub install_dir: Option<String>,
+    /// The user chose to start it without its store.
+    pub direct_start: bool,
 }
 
 /// A game the user adds.
@@ -66,7 +147,8 @@ pub struct NewGame {
     pub target: String,
     pub args: Option<String>,
     pub working_dir: Option<String>,
-    pub cover: Option<String>,
+    pub cover: CoverChoice,
+    pub picture: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -74,10 +156,26 @@ pub struct NewGame {
 pub enum Artwork {
     Cover,
     Wide,
+    Hero,
+    Logo,
 }
 
-const ROW_COLUMNS: &str =
-    "id, store, title, last_played_at, playtime_minutes, cover_source, wide_source";
+/// Each picture: what the user chose, then the store's own file, then what
+/// Atelier downloaded.
+const COVER: &str = "CASE cover_choice
+     WHEN 'plain' THEN NULL
+     WHEN 'picture' THEN custom_cover
+     ELSE COALESCE(cover_source, fetched_cover) END";
+const WIDE: &str = "COALESCE(wide_source, fetched_wide)";
+const HERO: &str = "COALESCE(hero_source, fetched_hero)";
+const LOGO: &str = "logo_source";
+const TITLE: &str = "COALESCE(custom_title, title)";
+/// Installed, and neither hidden by the user nor something like OBS Studio.
+const SHOWN: &str = "installed = 1 AND COALESCE(hidden, not_a_game) = 0";
+
+fn row_columns() -> String {
+    format!("id, store, {TITLE}, last_played_at, playtime_minutes, {COVER}, {WIDE}, favorite")
+}
 
 impl Store {
     /// Brings one store's games up to date after a scan. Games that are no
@@ -104,11 +202,14 @@ impl Store {
             let mut upsert = transaction.prepare(
                 "INSERT INTO games (store, store_id, title, sort_title, install_dir, launch_target,
                      launch_args, working_dir, added_at, last_played_at, playtime_minutes,
-                     size_bytes, cover_source, wide_source, installed)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 1)
+                     size_bytes, cover_source, wide_source, hero_source, logo_source,
+                     achievements_done, achievements_total, installed)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
+                     ?17, ?18, 1)
                  ON CONFLICT (store, store_id) DO UPDATE SET
                      title = excluded.title,
-                     sort_title = excluded.sort_title,
+                     sort_title = CASE WHEN custom_title IS NULL
+                                  THEN excluded.sort_title ELSE sort_title END,
                      install_dir = excluded.install_dir,
                      launch_target = excluded.launch_target,
                      launch_args = excluded.launch_args,
@@ -119,6 +220,10 @@ impl Store {
                      size_bytes = excluded.size_bytes,
                      cover_source = excluded.cover_source,
                      wide_source = excluded.wide_source,
+                     hero_source = excluded.hero_source,
+                     logo_source = excluded.logo_source,
+                     achievements_done = excluded.achievements_done,
+                     achievements_total = excluded.achievements_total,
                      installed = 1",
             )?;
             for game in games {
@@ -129,7 +234,7 @@ impl Store {
                     source.as_str(),
                     game.source_id,
                     game.title,
-                    sort_title(&game.title),
+                    fold_title(&game.title),
                     path(&game.install_dir),
                     game.launch.target,
                     game.launch.args,
@@ -138,8 +243,12 @@ impl Store {
                     game.last_played,
                     game.playtime_minutes,
                     game.size_bytes.map(|size| size as i64),
-                    path(&game.cover),
-                    path(&game.wide_art),
+                    path(&game.art.cover),
+                    path(&game.art.wide),
+                    path(&game.art.hero),
+                    path(&game.art.logo),
+                    game.achievements.map(|(done, _)| done),
+                    game.achievements.map(|(_, total)| total),
                 ])?;
             }
         }
@@ -188,7 +297,8 @@ impl Store {
         values.push(Value::Integer(limit.into()));
         values.push(Value::Integer(offset.into()));
         let mut select = self.connection.prepare(&format!(
-            "SELECT {ROW_COLUMNS} FROM games WHERE {filter} ORDER BY {order} LIMIT ? OFFSET ?"
+            "SELECT {} FROM games WHERE {filter} ORDER BY {order} LIMIT ? OFFSET ?",
+            row_columns()
         ))?;
         let rows = select
             .query_map(params_from_iter(values), game_row)?
@@ -199,9 +309,10 @@ impl Store {
     /// Games most recently played, for the row at the top.
     pub fn recent(&self, limit: u32) -> Result<Vec<GameRow>, StoreError> {
         let mut select = self.connection.prepare(&format!(
-            "SELECT {ROW_COLUMNS} FROM games
-             WHERE installed = 1 AND last_played_at IS NOT NULL
-             ORDER BY last_played_at DESC, id LIMIT ?1"
+            "SELECT {} FROM games
+             WHERE {SHOWN} AND last_played_at IS NOT NULL
+             ORDER BY last_played_at DESC, id LIMIT ?1",
+            row_columns()
         ))?;
         let rows = select
             .query_map([limit], game_row)?
@@ -209,11 +320,221 @@ impl Store {
         Ok(rows)
     }
 
+    pub fn favorite_count(&self) -> Result<u32, StoreError> {
+        self.count(&Query {
+            favorites: true,
+            ..Query::default()
+        })
+    }
+
+    /// Everything about one game that's in this table.
+    pub fn game(&self, id: i64) -> Result<Option<GamePage>, StoreError> {
+        Ok(self
+            .connection
+            .query_row(
+                &format!(
+                    "SELECT {}, {HERO}, {LOGO}, install_dir, size_bytes, added_at,
+                         achievements_done, achievements_total, cover_choice, launch_args,
+                         launch_target, direct_start
+                     FROM games WHERE id = ?1 AND installed = 1",
+                    row_columns()
+                ),
+                [id],
+                |row| {
+                    Ok(GamePage {
+                        row: game_row(row)?,
+                        hero: art_key(row, 8)?,
+                        logo: art_key(row, 9)?,
+                        install_dir: row.get(10)?,
+                        size_bytes: row.get(11)?,
+                        added_at: row.get(12)?,
+                        achievements_done: row.get(13)?,
+                        achievements_total: row.get(14)?,
+                        cover_choice: match row.get::<_, String>(15)?.as_str() {
+                            "plain" => CoverChoice::Plain,
+                            "picture" => CoverChoice::Picture,
+                            _ => CoverChoice::Auto,
+                        },
+                        args: row.get(16)?,
+                        target: row.get(17)?,
+                        direct_start: row.get(18)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    pub fn edit(&self, id: i64, edit: &Edit) -> Result<(), StoreError> {
+        let title = edit.title.trim();
+        self.connection.execute(
+            // Typing the store's own name again goes back to following it.
+            "UPDATE games SET
+                 custom_title = CASE WHEN title = ?2 THEN NULL ELSE ?2 END,
+                 sort_title = ?3,
+                 cover_choice = ?4,
+                 custom_cover = COALESCE(?5, custom_cover),
+                 launch_args = CASE WHEN store = 'custom' THEN ?6 ELSE launch_args END
+             WHERE id = ?1",
+            params![
+                id,
+                title,
+                fold_title(title),
+                edit.cover.as_str(),
+                edit.picture,
+                edit.args.as_deref().filter(|args| !args.trim().is_empty()),
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_favorite(&self, id: i64, on: bool) -> Result<(), StoreError> {
+        self.set_column("favorite", id, on)
+    }
+
+    pub fn set_hidden(&self, id: i64, on: bool) -> Result<(), StoreError> {
+        self.set_column("hidden", id, on)
+    }
+
+    pub fn set_direct_start(&self, id: i64, on: bool) -> Result<(), StoreError> {
+        self.set_column("direct_start", id, on)
+    }
+
+    fn set_column(&self, column: &'static str, id: i64, on: bool) -> Result<(), StoreError> {
+        self.connection.execute(
+            &format!("UPDATE games SET {column} = ?2 WHERE id = ?1"),
+            params![id, on],
+        )?;
+        Ok(())
+    }
+
+    /// Installed games that aren't shown, for Settings.
+    pub fn hidden_games(&self) -> Result<Vec<HiddenGame>, StoreError> {
+        let mut select = self.connection.prepare(&format!(
+            "SELECT id, store, {TITLE}, hidden IS NULL FROM games
+             WHERE installed = 1 AND COALESCE(hidden, not_a_game) = 1 ORDER BY sort_title"
+        ))?;
+        let games = select
+            .query_map([], |row| {
+                Ok(HiddenGame {
+                    id: row.get(0)?,
+                    source: source_in(row, 1)?,
+                    title: row.get(2)?,
+                    not_a_game: row.get(3)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok(games)
+    }
+
+    /// The folders and programs the library already has, to leave them out of
+    /// "Found on this PC".
+    pub fn known_places(&self) -> Result<Vec<String>, StoreError> {
+        let mut select = self.connection.prepare(
+            "SELECT COALESCE(install_dir, launch_target) FROM games WHERE installed = 1",
+        )?;
+        let places = select
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(places.iter().map(|place| place.to_lowercase()).collect())
+    }
+
+    /// What a store said about a game, or `None` if nobody asked yet.
+    pub fn details(&self, id: i64) -> Result<Option<Saved<Details>>, StoreError> {
+        self.saved(id, "details")
+    }
+
+    pub fn reviews(&self, id: i64) -> Result<Option<Saved<Reviews>>, StoreError> {
+        self.saved(id, "reviews")
+    }
+
+    fn saved<T: serde::de::DeserializeOwned>(
+        &self,
+        id: i64,
+        column: &'static str,
+    ) -> Result<Option<Saved<T>>, StoreError> {
+        Ok(self
+            .connection
+            .query_row(
+                &format!("SELECT fetched_at, {column} FROM metadata WHERE game_id = ?1"),
+                [id],
+                |row| Ok((row.get(0)?, row.get::<_, Option<String>>(1)?)),
+            )
+            .optional()?
+            .map(|(at, json)| Saved {
+                at,
+                value: json.and_then(|json| serde_json::from_str(&json).ok()),
+            }))
+    }
+
+    pub fn save_details(
+        &self,
+        id: i64,
+        details: Option<&Details>,
+        now: i64,
+    ) -> Result<(), StoreError> {
+        self.connection.execute(
+            "INSERT INTO metadata (game_id, fetched_at, details) VALUES (?1, ?2, ?3)
+             ON CONFLICT (game_id) DO UPDATE SET
+                 fetched_at = excluded.fetched_at, details = excluded.details",
+            params![
+                id,
+                now,
+                details.and_then(|details| serde_json::to_string(details).ok())
+            ],
+        )?;
+        self.set_column("not_a_game", id, details.is_some_and(|d| d.software))
+    }
+
+    pub fn save_reviews(&self, id: i64, reviews: &Reviews) -> Result<(), StoreError> {
+        self.connection.execute(
+            "UPDATE metadata SET reviews = ?2 WHERE game_id = ?1",
+            params![id, serde_json::to_string(reviews).ok()],
+        )?;
+        Ok(())
+    }
+
+    /// Records a downloaded picture.
+    pub fn save_picture(&self, id: i64, kind: Artwork, file: &str) -> Result<(), StoreError> {
+        let column = match kind {
+            Artwork::Cover => "fetched_cover",
+            Artwork::Wide => "fetched_wide",
+            Artwork::Hero => "fetched_hero",
+            Artwork::Logo => return Ok(()),
+        };
+        self.connection.execute(
+            &format!("UPDATE games SET {column} = ?2 WHERE id = ?1"),
+            params![id, file],
+        )?;
+        Ok(())
+    }
+
+    /// Forgets everything downloaded, after its files were deleted.
+    pub fn forget_downloads(&self) -> Result<(), StoreError> {
+        self.connection.execute_batch(
+            "UPDATE games SET fetched_cover = NULL, fetched_wide = NULL, fetched_hero = NULL;
+             UPDATE metadata SET fetched_at = 0;",
+        )?;
+        Ok(())
+    }
+
+    /// Installed games nobody has asked a store about yet.
+    pub fn without_details(&self) -> Result<Vec<i64>, StoreError> {
+        let mut select = self.connection.prepare(
+            "SELECT id FROM games LEFT JOIN metadata ON game_id = id
+             WHERE installed = 1 AND COALESCE(fetched_at, 0) = 0
+             ORDER BY COALESCE(last_played_at, added_at) DESC, id",
+        )?;
+        let ids = select
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(ids)
+    }
+
     /// Installed games per store, for the filters.
     pub fn counts(&self) -> Result<HashMap<Source, u32>, StoreError> {
-        let mut select = self
-            .connection
-            .prepare("SELECT store, COUNT(*) FROM games WHERE installed = 1 GROUP BY store")?;
+        let mut select = self.connection.prepare(&format!(
+            "SELECT store, COUNT(*) FROM games WHERE {SHOWN} GROUP BY store"
+        ))?;
         let counts = select
             .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))?
             .filter_map(|row| {
@@ -228,8 +549,11 @@ impl Store {
         Ok(self
             .connection
             .query_row(
-                "SELECT id, store, title, launch_target, launch_args, working_dir, install_dir
-                 FROM games WHERE id = ?1 AND installed = 1",
+                &format!(
+                    "SELECT id, store, {TITLE}, launch_target, launch_args, working_dir,
+                         install_dir, direct_start
+                     FROM games WHERE id = ?1 AND installed = 1"
+                ),
                 [id],
                 |row| {
                     Ok(GameLaunch {
@@ -240,6 +564,7 @@ impl Store {
                         args: row.get(4)?,
                         working_dir: row.get(5)?,
                         install_dir: row.get(6)?,
+                        direct_start: row.get(7)?,
                     })
                 },
             )
@@ -249,8 +574,10 @@ impl Store {
     /// The file a game's cover or wide picture is made from.
     pub fn artwork_source(&self, id: i64, kind: Artwork) -> Result<Option<String>, StoreError> {
         let column = match kind {
-            Artwork::Cover => "cover_source",
-            Artwork::Wide => "wide_source",
+            Artwork::Cover => COVER,
+            Artwork::Wide => WIDE,
+            Artwork::Hero => HERO,
+            Artwork::Logo => LOGO,
         };
         Ok(self
             .connection
@@ -288,21 +615,23 @@ impl Store {
         let title = game.title.trim();
         self.connection.execute(
             "INSERT INTO games (store, store_id, title, sort_title, launch_target, launch_args,
-                 working_dir, cover_source, added_at, installed)
-             VALUES ('custom', ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1)
+                 working_dir, cover_choice, custom_cover, added_at, installed)
+             VALUES ('custom', ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1)
              ON CONFLICT (store, store_id) DO UPDATE SET
                  title = excluded.title, sort_title = excluded.sort_title,
                  launch_args = excluded.launch_args, working_dir = excluded.working_dir,
-                 cover_source = excluded.cover_source, added_at = excluded.added_at,
+                 cover_choice = excluded.cover_choice, custom_cover = excluded.custom_cover,
+                 custom_title = NULL, hidden = NULL, added_at = excluded.added_at,
                  installed = 1",
             params![
                 added_id(&game.target),
                 title,
-                sort_title(title),
+                fold_title(title),
                 game.target,
                 game.args.as_deref().filter(|args| !args.trim().is_empty()),
                 game.working_dir,
-                game.cover,
+                game.cover.as_str(),
+                game.picture,
                 now,
             ],
         )?;
@@ -323,13 +652,16 @@ impl Store {
 }
 
 fn filter(query: &Query) -> (String, Vec<Value>) {
-    let mut filter = String::from("installed = 1");
+    let mut filter = String::from(SHOWN);
     let mut values = Vec::new();
     if let Some(source) = query.source {
         filter.push_str(" AND store = ?");
         values.push(Value::Text(source.as_str().into()));
     }
-    let search = sort_title(query.search.trim());
+    if query.favorites {
+        filter.push_str(" AND favorite = 1");
+    }
+    let search = fold_title(query.search.trim());
     if !search.is_empty() {
         filter.push_str(" AND instr(sort_title, ?) > 0");
         values.push(Value::Text(search));
@@ -338,20 +670,22 @@ fn filter(query: &Query) -> (String, Vec<Value>) {
 }
 
 fn game_row(row: &Row<'_>) -> rusqlite::Result<GameRow> {
-    let key = |index| -> rusqlite::Result<Option<String>> {
-        Ok(row
-            .get::<_, Option<String>>(index)?
-            .map(|path| artwork_key(&path)))
-    };
     Ok(GameRow {
         id: row.get(0)?,
         source: source_in(row, 1)?,
         title: row.get(2)?,
         last_played_at: row.get(3)?,
         playtime_minutes: row.get(4)?,
-        cover: key(5)?,
-        wide: key(6)?,
+        cover: art_key(row, 5)?,
+        wide: art_key(row, 6)?,
+        favorite: row.get(7)?,
     })
+}
+
+fn art_key(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<String>> {
+    Ok(row
+        .get::<_, Option<String>>(index)?
+        .map(|path| artwork_key(&path)))
 }
 
 fn source_in(row: &Row<'_>, index: usize) -> rusqlite::Result<Source> {
@@ -367,7 +701,7 @@ fn source_in(row: &Row<'_>, index: usize) -> rusqlite::Result<Source> {
 
 /// Lowercase and without accents, for sorting and searching: "Ärger" sorts
 /// with the A's, and "arger" finds it.
-fn sort_title(title: &str) -> String {
+pub(crate) fn fold_title(title: &str) -> String {
     let mut folded = String::with_capacity(title.len());
     for c in title.to_lowercase().chars() {
         match fold(c) {
@@ -433,7 +767,7 @@ pub fn artwork_key(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::detect::Launch;
+    use crate::detect::{Art, Launch};
 
     fn store() -> Store {
         Store::in_memory().unwrap()
@@ -449,8 +783,8 @@ mod tests {
             last_played,
             playtime_minutes: minutes,
             size_bytes: None,
-            cover: None,
-            wide_art: None,
+            achievements: None,
+            art: Art::default(),
         }
     }
 
@@ -516,7 +850,8 @@ mod tests {
                     target: r"C:\Games\Tidewater\tidewater.exe".into(),
                     args: Some("  ".into()),
                     working_dir: None,
-                    cover: None,
+                    cover: CoverChoice::Auto,
+                    picture: None,
                 },
                 5_000,
             )
@@ -586,7 +921,8 @@ mod tests {
             target: exe.clone(),
             args: Some("-windowed".into()),
             working_dir: None,
-            cover: None,
+            cover: CoverChoice::Plain,
+            picture: None,
         };
         let id = store.add_game(&game, 10).unwrap();
         assert_eq!(store.find_added(&exe.to_uppercase()).unwrap(), Some(id));
@@ -613,6 +949,148 @@ mod tests {
 
         assert!(store.remove_added(id).unwrap());
         assert!(store.launch_info(id).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_scan_never_undoes_what_the_user_changed() {
+        let store = store();
+        let scan = |title| {
+            store
+                .sync_source(Source::Steam, &[found("1", title, None, None)], 1)
+                .unwrap();
+        };
+        scan("Alpha");
+        let id = store.page(&Query::default(), 0, 1).unwrap()[0].id;
+        let edit = Edit {
+            title: " Ömega ".into(),
+            cover: CoverChoice::Plain,
+            picture: None,
+            args: Some("-ignored".into()),
+        };
+        store.edit(id, &edit).unwrap();
+        store.set_favorite(id, true).unwrap();
+        store.set_direct_start(id, true).unwrap();
+        scan("Alpha Deluxe");
+
+        let game = store.game(id).unwrap().unwrap();
+        assert_eq!(game.row.title, "Ömega");
+        assert_eq!(game.cover_choice, CoverChoice::Plain);
+        assert_eq!(game.args, None, "store games have no start options");
+        assert!(game.row.favorite && game.direct_start);
+        assert!(store.launch_info(id).unwrap().unwrap().direct_start);
+        let search = |text: &str| {
+            let query = Query {
+                search: text.into(),
+                favorites: true,
+                ..Query::default()
+            };
+            store.count(&query).unwrap()
+        };
+        assert_eq!((search("omega"), search("alpha")), (1, 0));
+
+        // The store's own name follows the store again.
+        let original = Edit {
+            title: "Alpha Deluxe".into(),
+            ..edit
+        };
+        store.edit(id, &original).unwrap();
+        scan("Alpha Gold");
+        assert_eq!(store.game(id).unwrap().unwrap().row.title, "Alpha Gold");
+    }
+
+    #[test]
+    fn covers_come_from_the_best_place() {
+        let store = store();
+        let mut game = found("1", "Alpha", None, None);
+        store
+            .sync_source(Source::Steam, &[game.clone()], 1)
+            .unwrap();
+        let id = store.page(&Query::default(), 0, 1).unwrap()[0].id;
+        let cover = || store.artwork_source(id, Artwork::Cover).unwrap();
+        assert_eq!(cover(), None);
+        store
+            .save_picture(id, Artwork::Cover, "fetched.jpg")
+            .unwrap();
+        assert_eq!(cover().as_deref(), Some("fetched.jpg"));
+        game.art.cover = Some("store.jpg".into());
+        store.sync_source(Source::Steam, &[game], 2).unwrap();
+        assert_eq!(cover().as_deref(), Some("store.jpg"));
+        let mut edit = Edit {
+            title: "Alpha".into(),
+            cover: CoverChoice::Picture,
+            picture: Some("mine.png".into()),
+            args: None,
+        };
+        store.edit(id, &edit).unwrap();
+        assert_eq!(cover().as_deref(), Some("mine.png"));
+        // Saving again without choosing a new file keeps it.
+        edit.picture = None;
+        store.edit(id, &edit).unwrap();
+        assert_eq!(cover().as_deref(), Some("mine.png"));
+        edit.cover = CoverChoice::Plain;
+        store.edit(id, &edit).unwrap();
+        assert_eq!(cover(), None);
+    }
+
+    #[test]
+    fn software_is_hidden_until_the_user_says_otherwise() {
+        let store = store();
+        store
+            .sync_source(
+                Source::Steam,
+                &[
+                    found("1", "Game", Some(5), None),
+                    found("2", "Tool", Some(9), None),
+                ],
+                1,
+            )
+            .unwrap();
+        assert_eq!(store.without_details().unwrap().len(), 2);
+        let tool = store.recent(1).unwrap()[0].id;
+        let software = Details {
+            software: true,
+            ..Details::default()
+        };
+        store.save_details(tool, Some(&software), 10).unwrap();
+        assert_eq!(store.count(&Query::default()).unwrap(), 1);
+        assert_eq!(store.counts().unwrap()[&Source::Steam], 1);
+        assert_eq!(titles(&store.recent(4).unwrap()), ["Game"]);
+        let hidden = store.hidden_games().unwrap();
+        assert!(hidden.len() == 1 && hidden[0].not_a_game);
+
+        store.set_hidden(tool, false).unwrap();
+        store.save_details(tool, Some(&software), 20).unwrap();
+        assert_eq!(store.count(&Query::default()).unwrap(), 2, "stays shown");
+        store.set_hidden(tool, true).unwrap();
+        assert!(!store.hidden_games().unwrap()[0].not_a_game);
+    }
+
+    #[test]
+    fn details_and_reviews_are_kept() {
+        let store = store();
+        store
+            .sync_source(Source::Steam, &[found("1", "Alpha", None, None)], 1)
+            .unwrap();
+        let id = store.page(&Query::default(), 0, 1).unwrap()[0].id;
+        assert_eq!(store.details(id).unwrap(), None);
+        store.save_details(id, None, 10).unwrap();
+        let nothing = store.details(id).unwrap().unwrap();
+        assert_eq!((nothing.at, nothing.value), (10, None));
+        let details = Details {
+            description: "Hello".into(),
+            ..Details::default()
+        };
+        store.save_details(id, Some(&details), 20).unwrap();
+        let reviews = Reviews {
+            total: 3,
+            ..Reviews::default()
+        };
+        store.save_reviews(id, &reviews).unwrap();
+        assert_eq!(store.details(id).unwrap().unwrap().value, Some(details));
+        assert_eq!(store.reviews(id).unwrap().unwrap().value, Some(reviews));
+        assert!(store.without_details().unwrap().is_empty());
+        store.forget_downloads().unwrap();
+        assert_eq!(store.without_details().unwrap(), [id]);
     }
 
     #[test]

@@ -1,0 +1,21 @@
+[
+  [
+    "news",
+    {
+      "version": 1,
+      "data": []
+    }
+  ],
+  [
+    "achievements",
+    {
+      "version": 2,
+      "data": {
+        "nAchieved": 31,
+        "nTotal": 42,
+        "vecHighlight": [],
+        "vecUnachieved": []
+      }
+    }
+  ]
+]

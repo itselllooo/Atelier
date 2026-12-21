@@ -1,0 +1,25 @@
+{
+  "1000099": {
+    "success": true,
+    "data": {
+      "type": "game",
+      "name": "Sample Recorder",
+      "steam_appid": 1000099,
+      "short_description": "Records your screen.",
+      "pc_requirements": [],
+      "genres": [
+        {
+          "id": "57",
+          "description": "Utilities"
+        },
+        {
+          "id": "58",
+          "description": "Video Production"
+        }
+      ],
+      "release_date": {
+        "date": ""
+      }
+    }
+  }
+}

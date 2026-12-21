@@ -1,0 +1,66 @@
+{
+  "1000010": {
+    "success": true,
+    "data": {
+      "type": "game",
+      "name": "Paper Lanterns",
+      "steam_appid": 1000010,
+      "short_description": "Light the city &amp; find your way home.",
+      "header_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1000010/header.jpg?t=1",
+      "pc_requirements": {
+        "minimum": "<strong>Minimum:</strong><br><ul class=\"bb_ul\"><li><strong>Memory:</strong> 2 GB RAM<br></li></ul>"
+      },
+      "developers": [
+        "Sample Studio"
+      ],
+      "publishers": [
+        "Sample Studio"
+      ],
+      "genres": [
+        {
+          "id": "25",
+          "description": "Adventure"
+        },
+        {
+          "id": "23",
+          "description": "Indie"
+        }
+      ],
+      "screenshots": [
+        {
+          "id": 1,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/ss_1.600x338.jpg",
+          "path_full": "https://shared.akamai.steamstatic.com/ss_1.1920x1080.jpg"
+        },
+        {
+          "id": 2,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/ss_2.600x338.jpg",
+          "path_full": "https://shared.akamai.steamstatic.com/ss_2.1920x1080.jpg"
+        }
+      ],
+      "movies": [
+        {
+          "id": 1,
+          "name": "Launch trailer",
+          "thumbnail": "http://shared.akamai.steamstatic.com/movie.293x165.jpg",
+          "dash_h264": "https://video.akamai.steamstatic.com/1/dash_h264.mpd",
+          "hls_h264": "https://video.akamai.steamstatic.com/1/hls_264_master.m3u8",
+          "highlight": true
+        },
+        {
+          "id": 2,
+          "name": "Old trailer",
+          "thumbnail": "https://shared.akamai.steamstatic.com/movie.293x165.jpg",
+          "dash_av1": "https://video.akamai.steamstatic.com/2/dash_av1.mpd"
+        }
+      ],
+      "achievements": {
+        "total": 42
+      },
+      "release_date": {
+        "coming_soon": false,
+        "date": "18 Apr, 2024"
+      }
+    }
+  }
+}

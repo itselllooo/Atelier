@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::registry::{self, Root};
 use super::vdf::{self, Value};
-use super::{FoundGame, Launch, Outcome, Scan, read_text};
+use super::{Art, FoundGame, Launch, Outcome, Scan, read_text};
 use crate::source::Source;
 
 /// Steam's own tools, which Steam lists like games.
@@ -62,7 +62,11 @@ pub fn scan(root: &Path) -> Scan {
         )),
     }
 
-    let play = play_data(root, &mut problems);
+    let account = recent_account(root).map(|account| root.join("userdata").join(account));
+    let play = account
+        .as_deref()
+        .map(|account| play_data(account, &mut problems))
+        .unwrap_or_default();
     let art = root.join("appcache").join("librarycache");
     let mut games = Vec::new();
     for library in &libraries {
@@ -106,8 +110,11 @@ pub fn scan(root: &Path) -> Scan {
                 continue;
             }
             let (last_played, playtime) = play.get(&manifest.appid).copied().unwrap_or_default();
-            let (cover, wide_art) = artwork(&art, &manifest.appid);
             games.push(FoundGame {
+                achievements: account
+                    .as_deref()
+                    .and_then(|account| achievements(account, &manifest.appid)),
+                art: artwork(&art, &manifest.appid),
                 source: Source::Steam,
                 launch: Launch::address(format!("steam://rungameid/{}", manifest.appid)),
                 source_id: manifest.appid,
@@ -116,8 +123,6 @@ pub fn scan(root: &Path) -> Scan {
                 last_played: manifest.last_played.max(last_played),
                 playtime_minutes: playtime,
                 size_bytes: manifest.size,
-                cover,
-                wide_art,
             });
         }
     }
@@ -199,16 +204,9 @@ pub fn manifest(text: &str) -> Result<Manifest, String> {
 
 type PlayData = HashMap<String, (Option<i64>, Option<u32>)>;
 
-/// Last-played dates and playtime for the account that signed in last.
-fn play_data(root: &Path, problems: &mut Vec<String>) -> PlayData {
-    let Some(account) = recent_account(root) else {
-        return PlayData::new();
-    };
-    let file = root
-        .join("userdata")
-        .join(account)
-        .join("config")
-        .join("localconfig.vdf");
+/// Last-played dates and playtime, from an account's `userdata` folder.
+fn play_data(account: &Path, problems: &mut Vec<String>) -> PlayData {
+    let file = account.join("config").join("localconfig.vdf");
     let Ok(text) = read_text(&file) else {
         return PlayData::new();
     };
@@ -237,6 +235,29 @@ pub fn play_data_from(config: &Value) -> PlayData {
             (appid.clone(), (last, minutes))
         })
         .collect()
+}
+
+/// Earned and total achievements, from the copy Steam keeps for its library
+/// page. `None` for games without any.
+fn achievements(account: &Path, appid: &str) -> Option<(u32, u32)> {
+    let file = account
+        .join("config")
+        .join("librarycache")
+        .join(format!("{appid}.json"));
+    achievements_in(&read_text(&file).ok()?)
+}
+
+/// The file is a list of `["name", { "data": … }]` pairs.
+pub fn achievements_in(json: &str) -> Option<(u32, u32)> {
+    let parts: Vec<(String, serde_json::Value)> = serde_json::from_str(json).ok()?;
+    let (_, part) = parts.iter().find(|(name, _)| name == "achievements")?;
+    let count = |key: &str| {
+        part["data"][key]
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+    };
+    let total = count("nTotal").filter(|&total| total > 0)?;
+    Some((count("nAchieved").unwrap_or(0).min(total), total))
 }
 
 /// The `userdata` folder of the account marked "most recent".
@@ -270,9 +291,9 @@ fn recent_account(root: &Path) -> Option<String> {
     })
 }
 
-/// The tall cover and the wide picture Steam keeps for an app. Newer versions
-/// of Steam put them in a folder per app, sometimes one level deeper.
-pub fn artwork(cache: &Path, appid: &str) -> (Option<PathBuf>, Option<PathBuf>) {
+/// The pictures Steam keeps for an app. Newer versions of Steam put them in a
+/// folder per app, sometimes one level deeper.
+pub fn artwork(cache: &Path, appid: &str) -> Art {
     let folder = cache.join(appid);
     let cover = find_file(
         &folder,
@@ -294,7 +315,16 @@ pub fn artwork(cache: &Path, appid: &str) -> (Option<PathBuf>, Option<PathBuf>) 
         ],
     )
     .or_else(|| existing(cache.join(format!("{appid}_header.jpg"))));
-    (cover, wide)
+    let hero = find_file(&folder, &["library_hero_2x.jpg", "library_hero.jpg"])
+        .or_else(|| existing(cache.join(format!("{appid}_library_hero.jpg"))));
+    let logo = find_file(&folder, &["logo_2x.png", "logo.png"])
+        .or_else(|| existing(cache.join(format!("{appid}_logo.png"))));
+    Art {
+        cover,
+        wide,
+        hero,
+        logo,
+    }
 }
 
 fn find_file(folder: &Path, names: &[&str]) -> Option<PathBuf> {
@@ -421,6 +451,13 @@ mod tests {
         std::fs::create_dir_all(art.join("4f1c")).unwrap();
         std::fs::write(art.join("library_600x900.jpg"), b"").unwrap();
         std::fs::write(art.join("4f1c").join("library_header.jpg"), b"").unwrap();
+        std::fs::write(art.join("logo.png"), b"").unwrap();
+        std::fs::create_dir_all(config.join("librarycache")).unwrap();
+        std::fs::copy(
+            fixtures::dir("steam").join("librarycache-1000010.json"),
+            config.join("librarycache").join("1000010.json"),
+        )
+        .unwrap();
         root
     }
 
@@ -450,6 +487,7 @@ mod tests {
         assert_eq!(lanterns.last_played, Some(1_765_100_000));
         assert!(
             lanterns
+                .art
                 .cover
                 .as_ref()
                 .unwrap()
@@ -457,7 +495,8 @@ mod tests {
         );
         assert!(
             lanterns
-                .wide_art
+                .art
+                .wide
                 .as_ref()
                 .unwrap()
                 .ends_with(r"4f1c\library_header.jpg")
@@ -466,12 +505,25 @@ mod tests {
         let japanese = &games[1];
         assert_eq!(japanese.title, "潮の音 Tidewater");
         assert!(japanese.install_dir.as_ref().unwrap().ends_with("ゲーム"));
-        assert_eq!(japanese.cover, None);
+        assert_eq!(japanese.art, Art::default());
+        assert_eq!(japanese.achievements, None);
+        assert_eq!(lanterns.achievements, Some((31, 42)));
+        assert!(lanterns.art.logo.is_some() && lanterns.art.hero.is_none());
 
         let problems = scan.problems.join("\n");
         assert!(problems.contains("appmanifest_1000040.acf"), "{problems}");
         assert!(problems.contains("Kitbash Racer"), "{problems}");
         assert!(problems.contains("Not here"), "{problems}");
+    }
+
+    #[test]
+    fn games_without_achievements_have_no_count() {
+        assert_eq!(
+            achievements_in(r#"[["achievements",{"data":{"nAchieved":0,"nTotal":0}}]]"#),
+            None
+        );
+        assert_eq!(achievements_in(r#"[["news",{}]]"#), None);
+        assert_eq!(achievements_in("{broken"), None);
     }
 
     #[test]

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use super::registry::{self, Root};
-use super::{FoundGame, Launch, Outcome, Scan};
+use super::{Art, FoundGame, Launch, Outcome, Scan};
 use crate::source::Source;
 
 const GAMES_KEY: &str = r"SOFTWARE\WOW6432Node\GOG.com\Games";
@@ -94,8 +94,8 @@ pub fn scan(entries: Option<Vec<Entry>>) -> Scan {
             last_played: None,
             playtime_minutes: None,
             size_bytes: None,
-            cover: None,
-            wide_art: None,
+            achievements: None,
+            art: Art::default(),
         });
     }
     // GOG games run without Galaxy, so there's no launcher to miss.

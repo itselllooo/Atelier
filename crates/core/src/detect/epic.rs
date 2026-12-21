@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use super::registry::{self, Root};
-use super::{FoundGame, Launch, Outcome, Scan, read_text};
+use super::{Art, FoundGame, Launch, Outcome, Scan, read_text};
 use crate::source::Source;
 
 pub fn manifests_dir() -> Option<PathBuf> {
@@ -171,8 +171,8 @@ fn game(ids: [&str; 3], title: &str, folder: PathBuf, size_bytes: Option<u64>) -
         last_played: None,
         playtime_minutes: None,
         size_bytes,
-        cover: None,
-        wide_art: None,
+        achievements: None,
+        art: Art::default(),
     }
 }
 
