@@ -95,7 +95,7 @@ pub fn scan(source: Source, steam_folder: Option<&Path>) -> Scan {
             None => Scan::not_installed(),
         },
         Source::Epic => epic::scan(&epic::Places::on_this_pc()),
-        Source::Gog => gog::scan(gog::read_registry(), gog::galaxy().as_deref()),
+        Source::Gog => gog::scan(gog::read_registry()),
         Source::Xbox | Source::Custom => Scan::not_installed(),
     }
 }

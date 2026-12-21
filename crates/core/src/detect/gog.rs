@@ -1,5 +1,7 @@
 //! GOG: GOG games, with or without GOG Galaxy, register themselves under
-//! `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\<id>`.
+//! `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\<id>`. They have no copy
+//! protection, so Atelier always starts the game itself and never Galaxy:
+//! one program less in memory while playing.
 
 use std::path::{Path, PathBuf};
 
@@ -49,18 +51,7 @@ pub fn read_registry() -> Option<Vec<Entry>> {
     )
 }
 
-/// GOG Galaxy's program, if it's installed.
-pub fn galaxy() -> Option<PathBuf> {
-    let folder = registry::text(
-        Root::LocalMachine,
-        r"SOFTWARE\WOW6432Node\GOG.com\GalaxyClient\paths",
-        Some("client"),
-    )?;
-    let program = Path::new(&folder).join("GalaxyClient.exe");
-    program.is_file().then_some(program)
-}
-
-pub fn scan(entries: Option<Vec<Entry>>, galaxy: Option<&Path>) -> Scan {
+pub fn scan(entries: Option<Vec<Entry>>) -> Scan {
     let mut problems = Vec::new();
     let Some(entries) = entries else {
         return Scan {
@@ -85,26 +76,14 @@ pub fn scan(entries: Option<Vec<Entry>>, galaxy: Option<&Path>) -> Scan {
             ));
             continue;
         }
-        // Galaxy counts playtime and syncs saves, so it starts the game when
-        // it's there. Without it, the game's own program does.
-        let launch = match galaxy {
-            Some(galaxy) => Launch {
-                target: galaxy.display().to_string(),
-                args: Some(format!(
-                    r#"/command=runGame /gameId={} /path="{}""#,
-                    entry.id, entry.path
-                )),
-                working_dir: galaxy.parent().map(Path::to_path_buf),
-            },
-            None => Launch {
-                target: entry.exe.clone(),
-                args: Some(entry.launch_param.clone()).filter(|args| !args.trim().is_empty()),
-                working_dir: Some(PathBuf::from(if entry.working_dir.is_empty() {
-                    &entry.path
-                } else {
-                    &entry.working_dir
-                })),
-            },
+        let launch = Launch {
+            target: entry.exe.clone(),
+            args: Some(entry.launch_param.clone()).filter(|args| !args.trim().is_empty()),
+            working_dir: Some(PathBuf::from(if entry.working_dir.is_empty() {
+                &entry.path
+            } else {
+                &entry.working_dir
+            })),
         };
         games.push(FoundGame {
             source: Source::Gog,
@@ -147,9 +126,9 @@ mod tests {
     }
 
     #[test]
-    fn finds_games_without_galaxy() {
+    fn finds_games_and_starts_them_directly() {
         let temp = Temp::new("gog");
-        let scan = scan(Some(entries(&temp)), None);
+        let scan = scan(Some(entries(&temp)));
         let Outcome::Found { games, .. } = scan.outcome else {
             panic!("GOG should be found");
         };
@@ -162,26 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn uses_galaxy_when_it_is_there() {
-        let temp = Temp::new("gog-galaxy");
-        let galaxy = PathBuf::from(r"C:\GOG Galaxy\GalaxyClient.exe");
-        let scan = scan(Some(entries(&temp)), Some(&galaxy));
-        let Outcome::Found { games, .. } = scan.outcome else {
-            panic!("GOG should be found");
-        };
-        let launch = &games[0].launch;
-        assert_eq!(launch.target, r"C:\GOG Galaxy\GalaxyClient.exe");
-        assert!(
-            launch
-                .args
-                .as_ref()
-                .unwrap()
-                .starts_with("/command=runGame /gameId=1207658930 /path=")
-        );
-    }
-
-    #[test]
     fn no_registry_key_means_not_installed() {
-        assert!(matches!(scan(None, None).outcome, Outcome::NotInstalled));
+        assert!(matches!(scan(None).outcome, Outcome::NotInstalled));
     }
 }
