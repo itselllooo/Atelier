@@ -99,6 +99,44 @@ fn read_last_played(file: &Path) -> HashMap<String, i64> {
     latest
 }
 
+/// Where the new launcher keeps the hours it counted, for the account used
+/// last.
+fn playtime_file() -> Option<PathBuf> {
+    std::fs::read_dir(launcher_file(r"cache\prod\account")?)
+        .ok()?
+        .flatten()
+        .map(|account| account.path().join("playtime-cache.json"))
+        .filter_map(|file| Some((file.metadata().ok()?.modified().ok()?, file)))
+        .max()
+        .map(|(_, file)| file)
+}
+
+/// Minutes played by app name. Epic writes seconds.
+fn read_playtime(file: &Path) -> HashMap<String, u32> {
+    #[derive(Default, Deserialize)]
+    #[serde(default, rename_all = "camelCase")]
+    struct Entry {
+        artifact_id: String,
+        total_time: u64,
+    }
+    #[derive(Default, Deserialize)]
+    #[serde(default)]
+    struct Playtime {
+        items: Vec<Entry>,
+    }
+    read_text(file)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Playtime>(&text).ok())
+        .unwrap_or_default()
+        .items
+        .into_iter()
+        .filter_map(|entry| {
+            let minutes = u32::try_from(entry.total_time / 60).ok()?;
+            (minutes > 0).then_some((entry.artifact_id, minutes))
+        })
+        .collect()
+}
+
 /// Seconds since 1970 for a time like `2026-12-17T16:13:07.82+00:00`. Epic
 /// always writes UTC.
 fn unix_time(text: &str) -> Option<i64> {
@@ -225,6 +263,7 @@ pub struct Places {
     pub manifests: Option<PathBuf>,
     pub installs: Option<PathBuf>,
     pub last_played: Option<PathBuf>,
+    pub playtime: Option<PathBuf>,
     pub registered: Vec<Registered>,
     pub launcher_installed: bool,
 }
@@ -236,6 +275,7 @@ impl Places {
             manifests: manifests_dir(),
             installs: launcher_file("installations.jsonl"),
             last_played: launcher_file("last-played.json"),
+            playtime: playtime_file(),
             registered: read_registered(),
             launcher_installed: launcher_installed(),
         }
@@ -313,6 +353,12 @@ pub fn scan(places: &Places) -> Scan {
         let times = read_last_played(file);
         for game in &mut games {
             game.last_played = times.get(&game.source_id).copied();
+        }
+    }
+    if let Some(file) = &places.playtime {
+        let minutes = read_playtime(file);
+        for game in &mut games {
+            game.playtime_minutes = minutes.get(&game.source_id).copied();
         }
     }
 
@@ -491,6 +537,7 @@ mod tests {
             manifests: Some(temp.0.join("No manifests here")),
             installs: Some(installs),
             last_played: Some(fixtures::dir("epic-new").join("last-played.json")),
+            playtime: Some(fixtures::dir("epic-new").join("playtime-cache.json")),
             registered: serde_json::from_str(&fixture("registered.json")).unwrap(),
             launcher_installed: true,
         }
@@ -515,6 +562,8 @@ mod tests {
         );
         assert_eq!(games[0].last_played, Some(1_797_523_987));
         assert_eq!(games[1].last_played, None);
+        assert_eq!(games[0].playtime_minutes, Some(20_653));
+        assert_eq!(games[1].playtime_minutes, None);
         let problems = scan.problems.join("\n");
         assert!(problems.contains("Moved Away"), "{problems}");
         assert!(problems.contains("line 8"), "{problems}");

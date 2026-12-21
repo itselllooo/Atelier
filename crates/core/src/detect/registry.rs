@@ -2,10 +2,11 @@
 
 use std::ptr::null_mut;
 
-use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows_sys::Win32::System::Registry::{
-    HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_SZ,
-    RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
+    HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_SZ,
+    RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW,
+    RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
 };
 
 use crate::instance::wide;
@@ -66,6 +67,73 @@ pub fn text(root: Root, key: &str, name: Option<&str>) -> Option<String> {
     }
 }
 
+pub fn number(root: Root, key: &str, name: &str) -> Option<u32> {
+    let (key, name) = (wide(key), wide(name));
+    let mut value = 0u32;
+    let mut bytes = size_of::<u32>() as u32;
+    // SAFETY: both names are null-terminated, and the buffer is as large as
+    // the size passed in.
+    let status = unsafe {
+        RegGetValueW(
+            root.handle(),
+            key.as_ptr(),
+            name.as_ptr(),
+            RRF_RT_REG_DWORD,
+            null_mut(),
+            (&raw mut value).cast(),
+            &mut bytes,
+        )
+    };
+    (status == ERROR_SUCCESS).then_some(value)
+}
+
+/// The start of a binary value, at most 16 bytes.
+pub fn bytes(root: Root, key: &str, name: &str) -> Option<Vec<u8>> {
+    let (key, name) = (wide(key), wide(name));
+    let mut buffer = [0u8; 16];
+    let mut length = buffer.len() as u32;
+    // SAFETY: both names are null-terminated, and the buffer is as large as
+    // the size passed in.
+    let status = unsafe {
+        RegGetValueW(
+            root.handle(),
+            key.as_ptr(),
+            name.as_ptr(),
+            RRF_RT_REG_BINARY,
+            null_mut(),
+            buffer.as_mut_ptr().cast(),
+            &mut length,
+        )
+    };
+    (status == ERROR_SUCCESS).then(|| buffer[..length as usize].to_vec())
+}
+
+/// Writes a text value, creating the key if needed.
+pub fn set_text(root: Root, key: &str, name: &str, value: &str) -> bool {
+    let (key, name, value) = (wide(key), wide(name), wide(value));
+    // SAFETY: all three are null-terminated and outlive the call, and the size
+    // is the value's own.
+    unsafe {
+        RegSetKeyValueW(
+            root.handle(),
+            key.as_ptr(),
+            name.as_ptr(),
+            REG_SZ,
+            value.as_ptr().cast(),
+            size_of_val(value.as_slice()) as u32,
+        ) == ERROR_SUCCESS
+    }
+}
+
+/// Removes one value. True if it's gone, also when it was never there.
+pub fn remove(root: Root, key: &str, name: &str) -> bool {
+    let (wide_key, wide_name) = (wide(key), wide(name));
+    // SAFETY: both names are null-terminated and outlive the call.
+    let status =
+        unsafe { RegDeleteKeyValueW(root.handle(), wide_key.as_ptr(), wide_name.as_ptr()) };
+    status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND
+}
+
 /// The names of the keys inside `key`, or `None` if it doesn't exist.
 pub fn subkeys(root: Root, key: &str) -> Option<Vec<String>> {
     let key = wide(key);
@@ -113,6 +181,27 @@ mod tests {
         )
         .unwrap();
         assert!(root.to_ascii_lowercase().ends_with("windows"), "{root}");
+    }
+
+    #[test]
+    fn writes_and_removes_its_own_values() {
+        let key = format!(r"Software\Atelier test {}", std::process::id());
+        assert!(set_text(Root::CurrentUser, &key, "a", "Données ゲーム"));
+        assert_eq!(
+            text(Root::CurrentUser, &key, Some("a")).as_deref(),
+            Some("Données ゲーム")
+        );
+        assert_eq!(number(Root::CurrentUser, &key, "a"), None, "not a number");
+        assert!(remove(Root::CurrentUser, &key, "a"));
+        assert!(remove(Root::CurrentUser, &key, "a"), "already gone");
+        assert_eq!(text(Root::CurrentUser, &key, Some("a")), None);
+        // SAFETY: the name is null-terminated and outlives the call.
+        unsafe {
+            windows_sys::Win32::System::Registry::RegDeleteKeyW(
+                HKEY_CURRENT_USER,
+                wide(&key).as_ptr(),
+            );
+        }
     }
 
     #[test]

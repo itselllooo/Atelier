@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::detect::{FoundGame, is_address};
 use crate::metadata::{Details, Reviews};
+use crate::playtime::TOTAL_MINUTES;
 use crate::source::Source;
 use crate::store::{Store, StoreError};
 
@@ -42,6 +43,7 @@ pub struct GameRow {
     pub source: Source,
     pub title: String,
     pub last_played_at: Option<i64>,
+    /// The store's count and Atelier's, put together.
     pub playtime_minutes: Option<u32>,
     /// Changes when the artwork file changes, so the interface reloads it.
     pub cover: Option<String>,
@@ -174,7 +176,10 @@ const TITLE: &str = "COALESCE(custom_title, title)";
 const SHOWN: &str = "installed = 1 AND COALESCE(hidden, not_a_game) = 0";
 
 fn row_columns() -> String {
-    format!("id, store, {TITLE}, last_played_at, playtime_minutes, {COVER}, {WIDE}, favorite")
+    format!(
+        "id, store, {TITLE}, last_played_at, {TOTAL_MINUTES} AS total_minutes,
+         {COVER}, {WIDE}, favorite"
+    )
 }
 
 impl Store {
@@ -291,7 +296,7 @@ impl Store {
         let order = match query.sort {
             Sort::LastPlayed => "COALESCE(last_played_at, added_at) DESC, sort_title, id",
             Sort::Name => "sort_title, id",
-            Sort::Playtime => "COALESCE(playtime_minutes, 0) DESC, sort_title, id",
+            Sort::Playtime => "COALESCE(total_minutes, 0) DESC, sort_title, id",
             Sort::RecentlyAdded => "id DESC",
         };
         values.push(Value::Integer(limit.into()));
