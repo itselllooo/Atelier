@@ -7,9 +7,9 @@ It's made to stay out of the way. Using little memory matters more than anything
 else, because it runs next to your games.
 
 **Status: early development.** Atelier finds installed Steam, Epic Games and
-GOG games, shows them with Steam's covers and playtime, and starts them. You
-can add any `.exe` or shortcut yourself. Game pages, playtime counting,
-Microsoft Store games, the overlay and Wrapped come later.
+GOG games, and you can add any `.exe` or shortcut yourself. Each game has a page
+with artwork, trailers, photos and reviews. Playtime counting, screenshots,
+Microsoft Store games, "Will it run?", the overlay and Wrapped come later.
 
 ## Run it
 
@@ -54,6 +54,14 @@ Atelier is two programs:
 
 Both share `crates/core/`, which holds the SQLite database. Your data stays on
 your PC, in `%LOCALAPPDATA%\app.atelier.launcher`.
+
+## What it downloads
+
+Descriptions, reviews, trailers and artwork come from Steam's store and Epic's
+picture server, and are saved on your PC so they also work offline. To find a
+game, only its store number or its title is sent. Covers from
+[SteamGridDB](https://www.steamgriddb.com) are optional and need your own key.
+"Download artwork and reviews" in Settings turns all of this off.
 
 ## Credits
 
