@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '../styles/index.css';
 import { startTheme } from '../lib/theme';
 import { Gallery } from './Gallery';
-import '../styles/index.css';
 
 startTheme();
 
