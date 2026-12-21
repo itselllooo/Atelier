@@ -16,7 +16,7 @@ use atelier_core::{log, paths};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::commands::{DOWNLOADS, Database, STEAMGRIDDB_KEY};
+use crate::commands::{DOWNLOADS, Database, SETUP_DONE, STEAMGRIDDB_KEY};
 use crate::net::{self, Error};
 use crate::secrets;
 
@@ -77,9 +77,10 @@ impl Fetcher {
     }
 }
 
+/// Nothing is asked before the setup pages, where the user can say no.
 fn downloads_on(app: &AppHandle) -> bool {
     app.state::<Database>()
-        .with(|store| store.flag(DOWNLOADS, true))
+        .with(|store| Ok(store.flag(DOWNLOADS, true)? && store.flag(SETUP_DONE, false)?))
         .unwrap_or(false)
 }
 
